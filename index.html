@@ -1,0 +1,2390 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Merry Christmas 2026 - Crystal Stardust 3D Tree</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Great+Vibes&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #02040a;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #ffffff;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      cursor: grab;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* Bottom-center glowing Merry Christmas calligraphy */
+    #merry-christmas {
+      position: fixed;
+      left: 50%;
+      bottom: clamp(18px, 4.2vh, 44px);
+      transform: translateX(-50%) translateY(14px);
+      z-index: 15;
+      pointer-events: none;
+      font-family: "Great Vibes", "Brush Script MT", cursive;
+      font-size: clamp(2.4rem, 5.0vw, 4.3rem);
+      font-weight: 400;
+      letter-spacing: 0.04em;
+      color: #f6fbff;
+      white-space: nowrap;
+      opacity: 0;
+      transition: opacity 2.2s ease, transform 2.2s ease;
+      text-shadow:
+        0 0 6px rgba(255, 255, 255, 0.95),
+        0 0 18px rgba(180, 226, 255, 0.78),
+        0 0 38px rgba(100, 178, 255, 0.48);
+    }
+
+    #merry-christmas.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Sleek translucent dark-glass mini control bar */
+    #controls-pill {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 9999px;
+      background: rgba(6, 11, 24, 0.45);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(165, 205, 245, 0.18);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+      opacity: 0.38;
+      transition: opacity 0.3s ease, background 0.3s ease, border-color 0.3s ease;
+    }
+
+    #controls-pill:hover,
+    #controls-pill:focus-within {
+      opacity: 1;
+      background: rgba(6, 11, 24, 0.78);
+      border-color: rgba(165, 205, 245, 0.34);
+    }
+
+    .ctrl-btn {
+      appearance: none;
+      border: none;
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(235, 245, 255, 0.92);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 11px;
+      border-radius: 9999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.2s ease, color 0.2s ease, transform 0.12s ease;
+      white-space: nowrap;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.95);
+    }
+
+    .ctrl-btn.active {
+      background: rgba(115, 195, 255, 0.24);
+      color: #eef7ff;
+      box-shadow: inset 0 0 0 1px rgba(155, 215, 255, 0.48);
+    }
+
+    .slider-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.05);
+      font-size: 11.5px;
+      color: rgba(220, 236, 255, 0.88);
+    }
+
+    .slider-wrap input[type="range"] {
+      width: 62px;
+      height: 3px;
+      accent-color: #8cc8ff;
+      cursor: pointer;
+    }
+
+    #hint-toast {
+      position: fixed;
+      bottom: 12px;
+      right: 16px;
+      z-index: 20;
+      pointer-events: none;
+      font-size: 11px;
+      color: rgba(165, 192, 224, 0.45);
+      letter-spacing: 0.03em;
+    }
+
+    @media (max-width: 768px) {
+      #controls-pill {
+        top: 8px;
+        right: 8px;
+        flex-wrap: wrap;
+        max-width: calc(100vw - 16px);
+        justify-content: flex-end;
+        opacity: 0.82;
+      }
+      .ctrl-btn {
+        font-size: 11px;
+        padding: 5px 9px;
+      }
+      #hint-toast {
+        display: none;
+      }
+    }
+  </style>
+
+  <!-- Three.js 0.160.0 ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <!-- Bottom-center glowing Merry Christmas calligraphy -->
+  <div id="merry-christmas">Merry Christmas</div>
+
+  <!-- Clean minimal top-right frosted glass control bar -->
+  <div id="controls-pill">
+    <button id="btn-replay" class="ctrl-btn" title="从0秒重新播放完整动画">↻ 重播</button>
+    <button id="btn-firework" class="ctrl-btn" title="发射左右双响烟花">🎆 放烟花</button>
+    <button id="btn-music" class="ctrl-btn" title="开启/关闭八音盒圣诞旋律">🎵 音乐</button>
+    <label class="slider-wrap" title="微调画面亮度">
+      <span>亮度</span>
+      <input id="brightness-slider" type="range" min="0.70" max="1.35" step="0.02" value="1.00" />
+    </label>
+  </div>
+
+  <div id="hint-toast">拖拽旋转 · 滚轮缩放 · 点击夜空放烟花</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    // =========================================================================
+    // 1. EXACT MATHEMATICAL TREE GEOMETRY & TIMELINE CONFIGURATION
+    // =========================================================================
+    const TAU = Math.PI * 2;
+    const DPR = Math.min(window.devicePixelRatio || 1, 2);
+
+    const TREE = {
+      TIERS: 7,
+      H: 9.4,
+      R: 3.65,
+      branches: 9,
+      spiralTurns: 5.2,
+      spiralPhase: 0.2
+    };
+
+    const TIMELINE = {
+      flightStart: 0.0,
+      flightEnd: 4.2,
+      snowStart: 1.5,
+      growStart: 4.2,
+      growEnd: 9.2,
+      auroraStart: 5.0,
+      auroraEnd: 9.5,
+      topperTime: 9.2,
+      textStart: 9.8,
+      fireworkStart: 10.5,
+      finaleStart: 16.5,
+      finaleEnd: 19.2
+    };
+
+    const SPIN = {
+      rampStart: 9.0,
+      rampEnd: 13.0,
+      period: 26.0
+    };
+
+    // Cubic Bezier control points for the opening shooting star
+    const FLIGHT = {
+      start: new THREE.Vector3(-18.0, 14.5, -8.0),
+      c1: new THREE.Vector3(-5.5, 11.2, 10.5),
+      c2: new THREE.Vector3(6.2, 3.6, 4.8),
+      end: new THREE.Vector3(0.0, 0.12, 0.0)
+    };
+
+    // =========================================================================
+    // 2. MATHEMATICAL HELPERS
+    // =========================================================================
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function () {
+        a |= 0;
+        a = (a + 0x6d2b79f5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function clamp01(x) {
+      return Math.max(0, Math.min(1, x));
+    }
+
+    function smoothstep(edge0, edge1, x) {
+      const t = clamp01((x - edge0) / (edge1 - edge0));
+      return t * t * (3 - 2 * t);
+    }
+
+    function hermite(x0, x1, m0, m1, t) {
+      const u = clamp01(t);
+      const u2 = u * u;
+      const u3 = u2 * u;
+      return (2 * u3 - 3 * u2 + 1) * x0
+           + (u3 - 2 * u2 + u) * m0
+           + (-2 * u3 + 3 * u2) * x1
+           + (u3 - u2) * m1;
+    }
+
+    // Exact 7-tier flared, scalloped pine-bough silhouette
+    function treeRadius(h, angle, tier) {
+      const base = h * TREE.TIERS - tier;
+      const flare = 0.88 + 0.48 * Math.pow(Math.max(0, 1 - base), 0.75);
+      const tierScale = 1 - 0.045 * Math.sin(tier * 2.4 + 1.1) + 0.035 * Math.sin(tier * 4.1);
+      const ripple = 1 + 0.055 * Math.sin(angle * TREE.branches + tier * 3.9)
+                       + 0.048 * Math.sin(angle * 3 - tier * 1.4);
+      return Math.max(0.03, (1 - h * 0.965)) * flare * tierScale * ripple * TREE.R;
+    }
+
+    function spiralPoint(h, target = new THREE.Vector3()) {
+      const ang = Math.PI * 2 * TREE.spiralTurns * h + TREE.spiralPhase;
+      const r = (1 - h * 0.96) * TREE.R * 1.09 + 0.14;
+      return target.set(
+        Math.cos(ang) * r,
+        h * TREE.H + 0.12,
+        -Math.sin(ang) * r
+      );
+    }
+
+    function growProgress(t) {
+      if (t <= TIMELINE.growStart) return 0;
+      if (t >= TIMELINE.growEnd) return 1;
+      const u = (t - TIMELINE.growStart) / (TIMELINE.growEnd - TIMELINE.growStart);
+      return clamp01(hermite(0, 1, 1.35, 0.25, u));
+    }
+
+    function spinAngle(t) {
+      if (t <= SPIN.rampStart) return 0;
+      const w = TAU / SPIN.period;
+      if (t < SPIN.rampEnd) {
+        const u = (t - SPIN.rampStart) / (SPIN.rampEnd - SPIN.rampStart);
+        return w * (SPIN.rampEnd - SPIN.rampStart) * (0.5 * u * u);
+      }
+      return w * ((SPIN.rampEnd - SPIN.rampStart) * 0.5 + (t - SPIN.rampEnd));
+    }
+
+    function flightPoint(t, target = new THREE.Vector3()) {
+      const u = clamp01(t);
+      const s = 1 - u;
+      const s2 = s * s, s3 = s2 * s;
+      const u2 = u * u, u3 = u2 * u;
+      return target.set(
+        s3 * FLIGHT.start.x + 3 * s2 * u * FLIGHT.c1.x + 3 * s * u2 * FLIGHT.c2.x + u3 * FLIGHT.end.x,
+        s3 * FLIGHT.start.y + 3 * s2 * u * FLIGHT.c1.y + 3 * s * u2 * FLIGHT.c2.y + u3 * FLIGHT.end.y,
+        s3 * FLIGHT.start.z + 3 * s2 * u * FLIGHT.c1.z + 3 * s * u2 * FLIGHT.c2.z + u3 * FLIGHT.end.z
+      );
+    }
+
+    function snowWrap(y, minY, maxY) {
+      const span = maxY - minY;
+      return minY + ((((y - minY) % span) + span) % span);
+    }
+
+    // =========================================================================
+    // 3. PROCEDURAL HIGH-RES TEXTURES (4x 256px Dendritic Snowflakes + Glow Dot)
+    // =========================================================================
+    function createSoftGlowDot() {
+      const size = 64;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      const c = size / 2;
+      const g = ctx.createRadialGradient(c, c, 0, c, c, c);
+      g.addColorStop(0.0, 'rgba(255, 255, 255, 1.0)');
+      g.addColorStop(0.32, 'rgba(255, 255, 255, 0.85)');
+      g.addColorStop(0.68, 'rgba(220, 240, 255, 0.25)');
+      g.addColorStop(1.0, 'rgba(0, 0, 0, 0.0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    function createDendriticSnowflakeTexture(variant) {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      ctx.translate(size / 2, size / 2);
+      ctx.strokeStyle = 'rgba(245, 252, 255, 0.96)';
+      ctx.fillStyle = 'rgba(240, 250, 255, 0.92)';
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+
+      // Subtle central crystal glow
+      const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 34);
+      glow.addColorStop(0, 'rgba(255, 255, 255, 0.65)');
+      glow.addColorStop(0.5, 'rgba(210, 238, 255, 0.18)');
+      glow.addColorStop(1, 'rgba(210, 238, 255, 0.0)');
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, 0, 34, 0, TAU);
+      ctx.fill();
+
+      // Inner hexagonal plate/ring
+      const hexR = variant === 1 ? 22 : variant === 3 ? 16 : 14;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const x = Math.cos(a) * hexR;
+        const y = Math.sin(a) * hexR;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.stroke();
+
+      // 6 symmetric dendritic fern-like arms
+      for (let i = 0; i < 6; i++) {
+        ctx.save();
+        ctx.rotate((i * Math.PI) / 3);
+
+        // Main spine
+        ctx.lineWidth = variant === 2 ? 3.2 : 3.8;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(0, -108);
+        ctx.stroke();
+
+        // Tip diamond flare
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+        ctx.beginPath();
+        ctx.arc(0, -108, 2.8, 0, TAU);
+        ctx.fill();
+
+        const branches = variant === 0
+          ? [{ y: -34, l: 34 }, { y: -60, l: 28 }, { y: -84, l: 18 }, { y: -98, l: 9 }]
+          : variant === 1
+          ? [{ y: -28, l: 24 }, { y: -50, l: 38 }, { y: -74, l: 26 }, { y: -92, l: 14 }]
+          : variant === 2
+          ? [{ y: -38, l: 40 }, { y: -66, l: 30 }, { y: -88, l: 16 }]
+          : [{ y: -26, l: 20 }, { y: -46, l: 32 }, { y: -68, l: 34 }, { y: -88, l: 18 }, { y: -100, l: 8 }];
+
+        for (const b of branches) {
+          ctx.lineWidth = 2.6;
+          const dx = b.l * 0.866;
+          const dy = b.l * 0.5;
+          ctx.beginPath();
+          ctx.moveTo(0, b.y);
+          ctx.lineTo(-dx, b.y - dy);
+          ctx.moveTo(0, b.y);
+          ctx.lineTo(dx, b.y - dy);
+          ctx.stroke();
+
+          // Secondary fine ice needles on longer branches
+          if (b.l >= 26) {
+            ctx.lineWidth = 1.6;
+            const sub = b.l * 0.36;
+            const mx = dx * 0.52;
+            const my = b.y - dy * 0.52;
+            ctx.beginPath();
+            ctx.moveTo(-mx, my);
+            ctx.lineTo(-mx, my - sub);
+            ctx.moveTo(-mx, my);
+            ctx.lineTo(-mx - sub * 0.85, my + sub * 0.25);
+
+            ctx.moveTo(mx, my);
+            ctx.lineTo(mx, my - sub);
+            ctx.moveTo(mx, my);
+            ctx.lineTo(mx + sub * 0.85, my + sub * 0.25);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.needsUpdate = true;
+      return tex;
+    }
+
+    const glowDotTex = createSoftGlowDot();
+    const snowTextures = [
+      createDendriticSnowflakeTexture(0),
+      createDendriticSnowflakeTexture(1),
+      createDendriticSnowflakeTexture(2),
+      createDendriticSnowflakeTexture(3)
+    ];
+
+    // =========================================================================
+    // 4. SCENE, CAMERA, RENDERER & CALIBRATED POST-PROCESSING
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x02040b);
+    scene.fog = new THREE.FogExp2(0x02040b, 0.0072);
+
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 240);
+    // Elevated start over golden vortex -> majestic low-angle framing where tree commands ~72% height
+    const CAM_START_POS = new THREE.Vector3(0.0, 12.2, 20.5);
+    const CAM_START_TGT = new THREE.Vector3(0.0, 1.0, 0.0);
+    const CAM_END_POS   = new THREE.Vector3(0.0, 4.6, 15.8);
+    const CAM_END_TGT   = new THREE.Vector3(0.0, 4.9, 0.0);
+
+    camera.position.copy(CAM_START_POS);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(DPR);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.copy(CAM_START_TGT);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.05;
+    controls.minDistance = 8.0;
+    controls.maxDistance = 38.0;
+    controls.maxPolarAngle = Math.PI * 0.495;
+    controls.minPolarAngle = 0.12;
+    controls.update();
+
+    let userTookCamera = false;
+    controls.addEventListener('start', () => {
+      userTookCamera = true;
+    });
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    // Precisely calibrated Bloom: razor-sharp tree filigree + jewel-like halos
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.52,
+      0.55,
+      0.58
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+
+    // Track all ShaderMaterials with uPixelRatio for clean resize updates
+    const pixelRatioMaterials = [];
+
+    // =========================================================================
+    // 5. DEEP STARFIELD, MOONLIT SNOW MOUNTAINS & 3-LAYER AURORA BOREALIS
+    // =========================================================================
+    const starfieldMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: DPR }
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `
+        attribute float aPhase;
+        attribute float aSize;
+        attribute vec3 aColor;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying float vAlpha;
+        varying vec3 vColor;
+        void main() {
+          vColor = aColor;
+          vAlpha = 0.30 + 0.55 * (0.5 + 0.5 * sin(uTime * 1.9 + aPhase));
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          gl_PointSize = aSize * uPixelRatio;
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying float vAlpha;
+        varying vec3 vColor;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          if (d > 0.5) discard;
+          float core = pow(max(0.0, 1.0 - d * 2.0), 2.4);
+          gl_FragColor = vec4(vColor, core * vAlpha);
+        }
+      `
+    });
+    pixelRatioMaterials.push(starfieldMat);
+
+    function createStarfield() {
+      const count = 2600;
+      const rand = mulberry32(1001);
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      const phases = new Float32Array(count);
+      const sizes = new Float32Array(count);
+      const c = new THREE.Color();
+
+      for (let i = 0; i < count; i++) {
+        const r = 68 + rand() * 55;
+        const theta = rand() * TAU;
+        const phi = rand() * Math.PI * 0.47;
+        pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+        pos[i * 3 + 1] = r * Math.cos(phi) + 1.5;
+        pos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
+
+        const tint = rand();
+        if (tint < 0.65) c.setHex(0xe8f2ff);
+        else if (tint < 0.85) c.setHex(0xb8d8ff);
+        else c.setHex(0xffe8cc);
+
+        col[i * 3] = c.r;
+        col[i * 3 + 1] = c.g;
+        col[i * 3 + 2] = c.b;
+        phases[i] = rand() * TAU;
+        sizes[i] = 1.1 + Math.pow(rand(), 2.2) * 2.6;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      return new THREE.Points(geo, starfieldMat);
+    }
+    scene.add(createStarfield());
+
+    // Moonlit Snow-Capped Mountains curving along distant horizon (radius ~48)
+    function createMoonlitMountains() {
+      const radius = 48.0;
+      const segsX = 200;
+      const segsY = 18;
+      const positions = [];
+      const uvs = [];
+      const ridgeHeights = [];
+      const indices = [];
+
+      const peakHeightAt = (ang) => {
+        // Open valley right behind the tree (ang ~ -PI/2), dramatic peaks framing left & right
+        const frontDist = Math.abs(Math.sin(ang * 0.5 + Math.PI * 0.25));
+        const frame = 0.42 + 0.58 * smoothstep(0.12, 0.72, frontDist);
+        const h1 = Math.abs(Math.sin(ang * 4.5 + 0.6)) * 5.8;
+        const h2 = Math.abs(Math.sin(ang * 11.0 + 1.9)) * 2.5;
+        const h3 = Math.abs(Math.cos(ang * 23.0 + 0.4)) * 1.05;
+        return (h1 + h2 + h3) * frame + 1.1;
+      };
+
+      for (let ix = 0; ix <= segsX; ix++) {
+        const u = ix / segsX;
+        const ang = u * TAU;
+        const maxH = peakHeightAt(ang);
+        const cx = Math.cos(ang) * radius;
+        const cz = Math.sin(ang) * radius;
+
+        for (let iy = 0; iy <= segsY; iy++) {
+          const v = iy / segsY;
+          const y = -0.5 + v * maxH;
+          positions.push(cx, y, cz);
+          uvs.push(u, v);
+          ridgeHeights.push(maxH);
+        }
+      }
+
+      const row = segsY + 1;
+      for (let ix = 0; ix < segsX; ix++) {
+        for (let iy = 0; iy < segsY; iy++) {
+          const a = ix * row + iy;
+          const b = (ix + 1) * row + iy;
+          const c = (ix + 1) * row + (iy + 1);
+          const d = ix * row + (iy + 1);
+          indices.push(a, b, d, b, c, d);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setAttribute('aPeakH', new THREE.Float32BufferAttribute(ridgeHeights, 1));
+      geo.setIndex(indices);
+
+      const mat = new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: true,
+        side: THREE.DoubleSide,
+        vertexShader: /* glsl */ `
+          attribute float aPeakH;
+          varying vec2 vUv;
+          varying float vPeakH;
+          void main() {
+            vUv = uv;
+            vPeakH = aPeakH;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec2 vUv;
+          varying float vPeakH;
+
+          float hash(vec2 p) {
+            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+          }
+          float noise(vec2 p) {
+            vec2 i = floor(p);
+            vec2 f = fract(p);
+            vec2 u = f * f * (3.0 - 2.0 * f);
+            return mix(
+              mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+              mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+              u.y
+            );
+          }
+
+          void main() {
+            float slopeNoise = noise(vec2(vUv.x * 48.0, vUv.y * 6.0));
+            vec3 darkIndigo = vec3(0.022, 0.048, 0.115);
+            vec3 midSlate   = vec3(0.065, 0.125, 0.245);
+            vec3 moonSnow   = vec3(0.56, 0.76, 0.96);
+
+            // Moonlit snow ridges & faceted alpine highlights
+            float snowLine = smoothstep(0.60, 0.96, vUv.y + (slopeNoise - 0.5) * 0.22);
+            float ridgeRim = smoothstep(0.91, 1.0, vUv.y);
+            vec3 col = mix(darkIndigo, midSlate, smoothstep(0.15, 0.72, vUv.y) * (0.6 + 0.4 * slopeNoise));
+            col = mix(col, moonSnow, snowLine * 0.48 + ridgeRim * 0.62);
+
+            // Soft frosty mist glow along the mountain base
+            float baseMist = smoothstep(0.24, 0.0, vUv.y);
+            col += vec3(0.12, 0.24, 0.42) * baseMist * 0.65;
+
+            gl_FragColor = vec4(col, 0.96);
+          }
+        `
+      });
+
+      return new THREE.Mesh(geo, mat);
+    }
+    scene.add(createMoonlitMountains());
+
+    // 3 Layered Vivid Aurora Borealis Curtains (Emerald/Cyan-Teal -> Royal Violet/Magenta)
+    const auroraUniforms = {
+      uTime: { value: 0 },
+      uOpacity: { value: 0.0 }
+    };
+
+    function createAuroraCurtains() {
+      const group = new THREE.Group();
+      const layerConfigs = [
+        { radius: 58, y: 15.5, height: 22, arcStart: -Math.PI * 0.88, arcLen: Math.PI * 0.76, phase: 0.0, boost: 1.0 },
+        { radius: 52, y: 18.0, height: 20, arcStart: -Math.PI * 0.78, arcLen: Math.PI * 0.62, phase: 2.1, boost: 0.78 },
+        { radius: 64, y: 14.0, height: 24, arcStart: -Math.PI * 0.95, arcLen: Math.PI * 0.88, phase: 4.3, boost: 0.62 }
+      ];
+
+      for (const cfg of layerConfigs) {
+        const segsX = 96;
+        const segsY = 16;
+        const pos = [];
+        const uvs = [];
+        const idx = [];
+
+        for (let ix = 0; ix <= segsX; ix++) {
+          const u = ix / segsX;
+          const ang = cfg.arcStart + u * cfg.arcLen;
+          // Undulating S-curve ribbon in 3D space
+          const waveR = cfg.radius + Math.sin(u * Math.PI * 3.0 + cfg.phase) * 5.2;
+          const x = Math.cos(ang) * waveR;
+          const z = Math.sin(ang) * waveR;
+
+          for (let iy = 0; iy <= segsY; iy++) {
+            const v = iy / segsY;
+            const y = cfg.y + (v - 0.35) * cfg.height;
+            pos.push(x, y, z);
+            uvs.push(u, v);
+          }
+        }
+
+        const stride = segsY + 1;
+        for (let ix = 0; ix < segsX; ix++) {
+          for (let iy = 0; iy < segsY; iy++) {
+            const a = ix * stride + iy;
+            const b = (ix + 1) * stride + iy;
+            const c = (ix + 1) * stride + (iy + 1);
+            const d = ix * stride + (iy + 1);
+            idx.push(a, b, d, b, c, d);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(idx);
+
+        const mat = new THREE.ShaderMaterial({
+          uniforms: {
+            uTime: auroraUniforms.uTime,
+            uOpacity: auroraUniforms.uOpacity,
+            uPhase: { value: cfg.phase },
+            uBoost: { value: cfg.boost }
+          },
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending,
+          side: THREE.DoubleSide,
+          vertexShader: /* glsl */ `
+            uniform float uTime;
+            uniform float uPhase;
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              vec3 p = position;
+              p.x += sin(uv.x * 6.0 + uTime * 0.25 + uPhase) * 1.4;
+              p.z += cos(uv.x * 4.5 - uTime * 0.20 + uPhase) * 1.4;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform float uTime;
+            uniform float uOpacity;
+            uniform float uPhase;
+            uniform float uBoost;
+            varying vec2 vUv;
+
+            float hash(vec2 p) {
+              return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+            }
+            float noise(vec2 p) {
+              vec2 i = floor(p);
+              vec2 f = fract(p);
+              vec2 u = f * f * (3.0 - 2.0 * f);
+              return mix(
+                mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
+                mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+                u.y
+              );
+            }
+            float fbm(vec2 p) {
+              float v = 0.0;
+              float a = 0.5;
+              for (int i = 0; i < 4; i++) {
+                v += a * noise(p);
+                p *= 2.02;
+                a *= 0.5;
+              }
+              return v;
+            }
+
+            void main() {
+              vec2 uv = vUv;
+              float drift = uTime * 0.14 + uPhase;
+              float wave = sin(uv.x * 5.2 + drift) * 0.09 + cos(uv.x * 9.0 - drift * 0.8) * 0.04;
+              float yShift = uv.y + wave;
+
+              // Silky vertical light-ray striations
+              float rays = fbm(vec2(uv.x * 16.0 + drift * 0.5, yShift * 1.4));
+              float fineRays = 0.55 + 0.45 * sin(uv.x * 78.0 + rays * 6.0 + uTime * 0.65);
+
+              // Bright undulating lower curtain edge fading smoothly upward
+              float lowerEdge = smoothstep(0.06, 0.24, yShift);
+              float upperFade = smoothstep(0.98, 0.28, yShift);
+              float hFade = smoothstep(0.0, 0.16, uv.x) * smoothstep(1.0, 0.84, uv.x);
+
+              float intensity = pow(rays, 1.25) * fineRays * lowerEdge * upperFade * hFade;
+
+              vec3 colEmerald = vec3(0.08, 0.96, 0.62);
+              vec3 colCyan    = vec3(0.10, 0.84, 0.95);
+              vec3 colViolet  = vec3(0.56, 0.20, 0.94);
+              vec3 colMagenta = vec3(0.86, 0.26, 0.96);
+
+              vec3 col = mix(colEmerald, colCyan, smoothstep(0.15, 0.38, yShift));
+              col = mix(col, colViolet, smoothstep(0.32, 0.64, yShift));
+              col = mix(col, colMagenta, smoothstep(0.62, 0.88, yShift));
+
+              // Luminous emerald rim along the bottom edge
+              float rim = smoothstep(0.10, 0.22, yShift) * smoothstep(0.34, 0.18, yShift);
+              col += colEmerald * rim * 0.55;
+
+              gl_FragColor = vec4(col * intensity * uBoost * 0.72, intensity * uOpacity * uBoost);
+            }
+          `
+        });
+
+        group.add(new THREE.Mesh(geo, mat));
+      }
+      return group;
+    }
+    scene.add(createAuroraCurtains());
+
+    // =========================================================================
+    // 6. GOLDEN-CHAMPAGNE SPIRAL GALAXY GROUND VORTEX (20,000 crisp dots)
+    // =========================================================================
+    const vortexMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: { value: 0 },
+        uPixelRatio: { value: DPR },
+        uAuroraMix: { value: 0.0 }
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `
+        attribute vec3 aColor;
+        attribute float aSize;
+        attribute float aPhase;
+        attribute float aAlpha;
+        attribute float aRadiusNorm;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        uniform float uAuroraMix;
+        varying vec3 vColor;
+        varying float vAlpha;
+
+        void main() {
+          // Subtle aurora-green/violet reflection tint on outer ground particles
+          vec3 auroraTint = mix(vec3(0.12, 0.85, 0.62), vec3(0.58, 0.25, 0.92), 0.5 + 0.5 * sin(position.x * 0.12 + uTime * 0.3));
+          float outerMask = smoothstep(0.32, 0.92, aRadiusNorm) * uAuroraMix * 0.36;
+          vColor = mix(aColor, auroraTint, outerMask);
+          vAlpha = aAlpha * (0.76 + 0.24 * sin(uTime * 2.5 + aPhase));
+
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          float distScale = 16.5 / max(1.5, -mv.z);
+          gl_PointSize = clamp(aSize * uPixelRatio * distScale, 1.0, 9.0 * uPixelRatio);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          if (d > 0.5) discard;
+          float spark = pow(max(0.0, 1.0 - d * 2.0), 2.2);
+          gl_FragColor = vec4(vColor, spark * vAlpha);
+        }
+      `
+    });
+    pixelRatioMaterials.push(vortexMat);
+
+    function createGoldenVortex() {
+      const count = 20000;
+      const rand = mulberry32(2026);
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      const sizes = new Float32Array(count);
+      const phases = new Float32Array(count);
+      const alphas = new Float32Array(count);
+      const radNorm = new Float32Array(count);
+      const c = new THREE.Color();
+
+      const minR = 3.9;
+      const maxR = 46.0;
+      const arms = 20;
+
+      for (let i = 0; i < count; i++) {
+        const u = Math.pow(rand(), 0.72);
+        const r = minR + u * (maxR - minR);
+        const armIdx = Math.floor(rand() * arms);
+        const armAng = (armIdx / arms) * TAU;
+        const twist = (r - minR) * 0.44;
+        const scatter = (rand() - 0.5) * (0.14 + u * 0.28);
+        const ang = armAng + twist + scatter;
+
+        pos[i * 3] = Math.cos(ang) * r;
+        pos[i * 3 + 1] = (rand() - 0.5) * 0.04;
+        pos[i * 3 + 2] = Math.sin(ang) * r;
+
+        if (u < 0.12) {
+          c.setHex(rand() > 0.45 ? 0xfff1c8 : 0xdceeff); // champagne-cream & icy-silver inner rings
+        } else if (u < 0.52) {
+          c.setHex(0xe8ba68); // warm antique gold
+        } else {
+          c.setHex(0x8e6228); // deep golden amber
+        }
+        col[i * 3] = c.r;
+        col[i * 3 + 1] = c.g;
+        col[i * 3 + 2] = c.b;
+
+        sizes[i] = 1.3 + Math.pow(rand(), 1.8) * 1.9;
+        phases[i] = rand() * TAU;
+        radNorm[i] = u;
+
+        const innerFade = smoothstep(minR, minR + 0.9, r);
+        const outerFade = smoothstep(maxR, maxR * 0.45, r);
+        alphas[i] = (0.38 + rand() * 0.42) * innerFade * outerFade;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+      geo.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
+      geo.setAttribute('aRadiusNorm', new THREE.BufferAttribute(radNorm, 1));
+      return new THREE.Points(geo, vortexMat);
+    }
+    const vortexFloor = createGoldenVortex();
+    scene.add(vortexFloor);
+
+    // =========================================================================
+    // 7. THE CRYSTAL STARDUST CHRISTMAS TREE (6 LAYERED COMPONENTS)
+    // =========================================================================
+    const treeGroup = new THREE.Group();
+    scene.add(treeGroup);
+
+    const treeSharedUniforms = {
+      uRevealH: { value: 0.0 },
+      uTime: { value: 0.0 },
+      uPixelRatio: { value: DPR }
+    };
+
+    // --- LAYER A: Fine Diamond-Frost Bough Dust (24,000 crisp micro-particles) ---
+    const boughDustMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uRevealH: treeSharedUniforms.uRevealH,
+        uTime: treeSharedUniforms.uTime,
+        uPixelRatio: treeSharedUniforms.uPixelRatio
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `
+        attribute float aHeight;
+        attribute float aSize;
+        attribute float aAlpha;
+        attribute float aPhase;
+        attribute vec3 aColor;
+        uniform float uRevealH;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying vec3 vColor;
+        varying float vAlpha;
+
+        void main() {
+          float reveal = smoothstep(aHeight - 0.045, aHeight + 0.008, uRevealH);
+          float twinkle = 0.72 + 0.28 * sin(uTime * 3.0 + aPhase);
+          float frontWave = exp(-pow((aHeight - uRevealH) * 26.0, 2.0)) * step(0.01, uRevealH) * step(uRevealH, 0.99);
+
+          vColor = aColor + vec3(0.32, 0.62, 0.95) * frontWave;
+          vAlpha = reveal * aAlpha * twinkle + frontWave * 0.35;
+
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          float distScale = 16.0 / max(1.5, -mv.z);
+          float pt = aSize * uPixelRatio * distScale * (1.0 + frontWave * 0.35);
+          gl_PointSize = clamp(pt, 0.0, 14.0 * uPixelRatio) * step(0.005, vAlpha);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          float dist = length(gl_PointCoord - 0.5);
+          if (dist > 0.5) discard;
+          // Sharp diamond-point falloff keeps fine particles razor-crisp
+          float spark = pow(max(0.0, 1.0 - dist * 2.0), 2.6);
+          gl_FragColor = vec4(vColor, spark * vAlpha);
+        }
+      `
+    });
+    pixelRatioMaterials.push(boughDustMat);
+
+    function buildLayerA_BoughDust() {
+      const count = 24000;
+      const rand = mulberry32(1225);
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      const heights = new Float32Array(count);
+      const sizes = new Float32Array(count);
+      const alphas = new Float32Array(count);
+      const phases = new Float32Array(count);
+
+      const cFrostWhite = new THREE.Color(0xf4f9ff);
+      const cIceBlue = new THREE.Color(0xb8deff);
+      const cGlacial = new THREE.Color(0x7db8f5);
+      const cSapphire = new THREE.Color(0x3d6cb8);
+      const cTmp = new THREE.Color();
+
+      for (let i = 0; i < count; i++) {
+        // Weighted toward lower wider tiers for uniform surface density
+        const h = 1 - Math.sqrt(rand());
+        const tier = Math.min(TREE.TIERS - 1, Math.floor(h * TREE.TIERS));
+        const base = clamp01(h * TREE.TIERS - tier); // 0 at tier bottom, 1 at tier top
+        const angle = rand() * TAU;
+        const maxR = treeRadius(h, angle, tier);
+
+        // 70% outer scalloped shell (0.82..1.03), 30% deeper inner core (0.35..0.82)
+        const isOuter = rand() < 0.70;
+        const radialFactor = isOuter
+          ? (0.82 + rand() * 0.21)
+          : (0.35 + rand() * 0.47);
+        const r = maxR * radialFactor;
+
+        pos[i * 3] = Math.cos(angle) * r;
+        pos[i * 3 + 1] = h * TREE.H + 0.12;
+        pos[i * 3 + 2] = Math.sin(angle) * r;
+
+        heights[i] = h;
+        // Power-law crisp fine pinpoints (1.5 - 4.0px)
+        sizes[i] = 1.5 + Math.pow(rand(), 2.3) * 2.5;
+        phases[i] = rand() * TAU;
+
+        if (!isOuter) {
+          cTmp.lerpColors(cSapphire, cGlacial, (radialFactor - 0.35) / 0.47);
+          alphas[i] = 0.18 + rand() * 0.14;
+        } else if (base < 0.28) {
+          cTmp.lerpColors(cFrostWhite, cIceBlue, rand());
+          alphas[i] = 0.30 + rand() * 0.22;
+        } else {
+          cTmp.lerpColors(cGlacial, cFrostWhite, rand() * 0.65);
+          alphas[i] = 0.22 + rand() * 0.22;
+        }
+
+        col[i * 3] = cTmp.r;
+        col[i * 3 + 1] = cTmp.g;
+        col[i * 3 + 2] = cTmp.b;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('aHeight', new THREE.BufferAttribute(heights, 1));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geo.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+      return new THREE.Points(geo, boughDustMat);
+    }
+    treeGroup.add(buildLayerA_BoughDust());
+
+    // --- LAYER B: Frosted Tier-Skirt Rim Highlights (5,000 fine bright ice-lace sparks) ---
+    function buildLayerB_SkirtHighlights() {
+      const count = 5000;
+      const rand = mulberry32(3141);
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      const heights = new Float32Array(count);
+      const sizes = new Float32Array(count);
+      const alphas = new Float32Array(count);
+      const phases = new Float32Array(count);
+      const c = new THREE.Color();
+
+      for (let i = 0; i < count; i++) {
+        // Weight tiers by radius so every pine skirt edge is equally crisp
+        const tier = Math.floor(Math.pow(rand(), 0.78) * TREE.TIERS);
+        const base = 0.01 + Math.pow(rand(), 1.8) * 0.15; // 0.01..0.16 drooping rim
+        const h = clamp01((tier + base) / TREE.TIERS);
+        const angle = rand() * TAU;
+        const maxR = treeRadius(h, angle, tier);
+        const radialFactor = 0.94 + rand() * 0.09;
+        const r = maxR * radialFactor;
+
+        pos[i * 3] = Math.cos(angle) * r;
+        pos[i * 3 + 1] = h * TREE.H + 0.12;
+        pos[i * 3 + 2] = Math.sin(angle) * r;
+
+        heights[i] = h;
+        sizes[i] = 1.6 + Math.pow(rand(), 2.0) * 2.4;
+        alphas[i] = 0.28 + rand() * 0.28;
+        phases[i] = rand() * TAU;
+
+        c.setHex(rand() > 0.38 ? 0xf6fbff : 0xbce8ff);
+        col[i * 3] = c.r;
+        col[i * 3 + 1] = c.g;
+        col[i * 3 + 2] = c.b;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('aHeight', new THREE.BufferAttribute(heights, 1));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geo.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+      return new THREE.Points(geo, boughDustMat);
+    }
+    treeGroup.add(buildLayerB_SkirtHighlights());
+
+    // --- LAYER C: Luminous Fairy-Light Bokeh Ornaments (420 soft glowing pearls) ---
+    const bokehMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uRevealH: treeSharedUniforms.uRevealH,
+        uTime: treeSharedUniforms.uTime,
+        uPixelRatio: treeSharedUniforms.uPixelRatio
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `
+        attribute float aHeight;
+        attribute float aSize;
+        attribute float aPhase;
+        attribute vec3 aColor;
+        uniform float uRevealH;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying vec3 vColor;
+        varying float vAlpha;
+
+        void main() {
+          float reveal = smoothstep(aHeight - 0.035, aHeight + 0.015, uRevealH);
+          float breath = 0.62 + 0.38 * sin(uTime * 2.2 + aPhase);
+          vColor = aColor;
+          vAlpha = reveal * breath * 0.78;
+
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          float distScale = 16.0 / max(1.5, -mv.z);
+          gl_PointSize = clamp(aSize * uPixelRatio * distScale, 0.0, 34.0 * uPixelRatio) * step(0.01, vAlpha);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          float d = length(gl_PointCoord - 0.5);
+          if (d > 0.5) discard;
+          // Soft luminous pearl bokeh with bright center + smooth halo
+          float core = smoothstep(0.24, 0.0, d);
+          float halo = pow(max(0.0, 1.0 - d * 2.0), 1.8) * 0.65;
+          vec3 finalCol = mix(vColor, vec3(1.0), core * 0.55);
+          gl_FragColor = vec4(finalCol, (core * 0.65 + halo) * vAlpha);
+        }
+      `
+    });
+    pixelRatioMaterials.push(bokehMat);
+
+    function buildLayerC_BokehOrnaments() {
+      const count = 420;
+      const rand = mulberry32(2025);
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      const heights = new Float32Array(count);
+      const sizes = new Float32Array(count);
+      const phases = new Float32Array(count);
+
+      const palette = [
+        new THREE.Color(0xffffff), // pearl-white
+        new THREE.Color(0xa8e6ff), // icy-cyan
+        new THREE.Color(0xffd985), // warm champagne-gold
+        new THREE.Color(0xffb8cc), // soft rose-peach
+        new THREE.Color(0xc4c9ff)  // subtle lavender-blue
+      ];
+
+      for (let i = 0; i < count; i++) {
+        const h = 0.03 + (1 - Math.sqrt(rand())) * 0.92;
+        const tier = Math.min(TREE.TIERS - 1, Math.floor(h * TREE.TIERS));
+        const angle = rand() * TAU;
+        const r = treeRadius(h, angle, tier) * (0.90 + rand() * 0.14);
+
+        pos[i * 3] = Math.cos(angle) * r;
+        pos[i * 3 + 1] = h * TREE.H + 0.12;
+        pos[i * 3 + 2] = Math.sin(angle) * r;
+
+        heights[i] = h;
+        sizes[i] = 8.0 + rand() * 11.0; // 8-19px perspective-scaled
+        phases[i] = rand() * TAU;
+
+        const c = palette[Math.floor(rand() * palette.length)];
+        col[i * 3] = c.r;
+        col[i * 3 + 1] = c.g;
+        col[i * 3 + 2] = c.b;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('aHeight', new THREE.BufferAttribute(heights, 1));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+      return new THREE.Points(geo, bokehMat);
+    }
+    treeGroup.add(buildLayerC_BokehOrnaments());
+
+    // --- LAYER D: Twinkling 4-Point Diamond Cross-Star Glints (320 star-flare particles) ---
+    const crossStarMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uRevealH: treeSharedUniforms.uRevealH,
+        uTime: treeSharedUniforms.uTime,
+        uPixelRatio: treeSharedUniforms.uPixelRatio
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `
+        attribute float aHeight;
+        attribute float aSize;
+        attribute float aPhase;
+        attribute vec3 aColor;
+        uniform float uRevealH;
+        uniform float uTime;
+        uniform float uPixelRatio;
+        varying vec3 vColor;
+        varying float vAlpha;
+
+        void main() {
+          float reveal = smoothstep(aHeight - 0.03, aHeight + 0.015, uRevealH);
+          float pulse = pow(0.5 + 0.5 * sin(uTime * 3.4 + aPhase), 2.2);
+          vColor = aColor;
+          vAlpha = reveal * (0.20 + 0.80 * pulse);
+
+          vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          float distScale = 16.0 / max(1.5, -mv.z);
+          gl_PointSize = clamp(aSize * (0.7 + 0.45 * pulse) * uPixelRatio * distScale, 0.0, 38.0 * uPixelRatio) * step(0.02, vAlpha);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        varying vec3 vColor;
+        varying float vAlpha;
+        void main() {
+          vec2 uv = gl_PointCoord - 0.5;
+          float ax = abs(uv.x);
+          float ay = abs(uv.y);
+          float d = length(uv);
+          if (d > 0.5) discard;
+
+          // Crisp narrow 4-point lens-flare cross + tiny glowing core
+          float rayH = exp(-ay * 34.0) * smoothstep(0.5, 0.0, ax);
+          float rayV = exp(-ax * 34.0) * smoothstep(0.5, 0.0, ay);
+          float core = exp(-d * 13.0);
+          float intensity = clamp(rayH + rayV + core * 1.15, 0.0, 1.35);
+
+          gl_FragColor = vec4(vColor * intensity, intensity * vAlpha);
+        }
+      `
+    });
+    pixelRatioMaterials.push(crossStarMat);
+
+    function buildLayerD_CrossStars() {
+      const count = 320;
+      const rand = mulberry32(8888);
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      const heights = new Float32Array(count);
+      const sizes = new Float32Array(count);
+      const phases = new Float32Array(count);
+      const c = new THREE.Color();
+
+      for (let i = 0; i < count; i++) {
+        const h = 0.02 + (1 - Math.sqrt(rand())) * 0.95;
+        const tier = Math.min(TREE.TIERS - 1, Math.floor(h * TREE.TIERS));
+        const angle = rand() * TAU;
+        const r = treeRadius(h, angle, tier) * (0.93 + rand() * 0.11);
+
+        pos[i * 3] = Math.cos(angle) * r;
+        pos[i * 3 + 1] = h * TREE.H + 0.12;
+        pos[i * 3 + 2] = Math.sin(angle) * r;
+
+        heights[i] = h;
+        sizes[i] = 10.0 + rand() * 12.0;
+        phases[i] = rand() * TAU;
+
+        c.setHex(rand() > 0.28 ? 0xffffff : 0xcceeff);
+        col[i * 3] = c.r;
+        col[i * 3 + 1] = c.g;
+        col[i * 3 + 2] = c.b;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('aHeight', new THREE.BufferAttribute(heights, 1));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+      return new THREE.Points(geo, crossStarMat);
+    }
+    treeGroup.add(buildLayerD_CrossStars());
+
+    // --- LAYER E: Silky Luminous Spiral Ribbon (520 segments) + 4,500 Glitter + Comet Head + Base Ring ---
+    const spiralRibbonMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: treeSharedUniforms.uTime,
+        uRevealH: treeSharedUniforms.uRevealH
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uRevealH;
+        varying vec2 vUv;
+
+        void main() {
+          if (vUv.x > uRevealH) discard;
+          // Pure glowing icy-white core fading smoothly to translucent cyan edges
+          float edgeDist = abs(vUv.y - 0.5) * 2.0;
+          float core = exp(-edgeDist * edgeDist * 6.5);
+          float glow = pow(max(0.0, 1.0 - edgeDist), 2.0);
+
+          // Animated flowing light pulses racing up the ribbon
+          float pulse = 0.78 + 0.22 * sin(vUv.x * 26.0 - uTime * 3.8);
+          float headFade = smoothstep(uRevealH, max(0.0, uRevealH - 0.04), vUv.x);
+          float tipBright = 1.0 + 0.8 * exp(-pow((uRevealH - vUv.x) * 28.0, 2.0)) * step(uRevealH, 0.99);
+
+          vec3 colCyan = vec3(0.42, 0.84, 1.0);
+          vec3 colWhite = vec3(0.96, 0.99, 1.0);
+          vec3 col = mix(colCyan, colWhite, core) * pulse * tipBright;
+
+          float alpha = (core * 0.82 + glow * 0.38) * headFade;
+          gl_FragColor = vec4(col, alpha);
+        }
+      `
+    });
+
+    function buildLayerE_SpiralRibbon() {
+      const segs = 520;
+      const positions = [];
+      const uvs = [];
+      const indices = [];
+      const p = new THREE.Vector3();
+      const up = new THREE.Vector3(0, 1, 0);
+
+      for (let i = 0; i <= segs; i++) {
+        const h = i / segs;
+        spiralPoint(h, p);
+        // Taper ribbon width smoothly from base to top
+        const halfWidth = 0.13 * (1 - h * 0.76) + 0.018;
+
+        // Orient ribbon gracefully along vertical/outward normal so it reads cleanly from all angles
+        const radial = new THREE.Vector3(p.x, 0, p.z).normalize();
+        const binorm = up.clone().multiplyScalar(0.86).addScaledVector(radial, 0.51).normalize();
+
+        positions.push(
+          p.x - binorm.x * halfWidth, p.y - binorm.y * halfWidth, p.z - binorm.z * halfWidth,
+          p.x + binorm.x * halfWidth, p.y + binorm.y * halfWidth, p.z + binorm.z * halfWidth
+        );
+        uvs.push(h, 0, h, 1);
+      }
+
+      for (let i = 0; i < segs; i++) {
+        const a = i * 2;
+        const b = a + 1;
+        const c = a + 2;
+        const d = a + 3;
+        indices.push(a, b, c, b, d, c);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      return new THREE.Mesh(geo, spiralRibbonMat);
+    }
+    treeGroup.add(buildLayerE_SpiralRibbon());
+
+    // 4,500 fine trailing glitter particles hugging spiralPoint(h)
+    function buildLayerE_SpiralGlitter() {
+      const count = 4500;
+      const rand = mulberry32(777);
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      const heights = new Float32Array(count);
+      const sizes = new Float32Array(count);
+      const alphas = new Float32Array(count);
+      const phases = new Float32Array(count);
+      const v = new THREE.Vector3();
+      const c = new THREE.Color();
+
+      for (let i = 0; i < count; i++) {
+        const h = rand();
+        spiralPoint(h, v);
+        const spread = 0.04 + Math.pow(rand(), 1.8) * 0.28 * (1 - h * 0.45);
+        const ang = rand() * TAU;
+        pos[i * 3] = v.x + Math.cos(ang) * spread;
+        pos[i * 3 + 1] = v.y + (rand() - 0.5) * spread * 0.9;
+        pos[i * 3 + 2] = v.z + Math.sin(ang) * spread;
+
+        heights[i] = h;
+        sizes[i] = 1.4 + Math.pow(rand(), 2.0) * 2.6;
+        alphas[i] = 0.24 + rand() * 0.42;
+        phases[i] = rand() * TAU;
+
+        c.setHex(rand() > 0.35 ? 0xf2faff : 0x9ce2ff);
+        col[i * 3] = c.r;
+        col[i * 3 + 1] = c.g;
+        col[i * 3 + 2] = c.b;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('aHeight', new THREE.BufferAttribute(heights, 1));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geo.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+      return new THREE.Points(geo, boughDustMat);
+    }
+    treeGroup.add(buildLayerE_SpiralGlitter());
+
+    // Subtle icy frost glow ring circling the base of the tree
+    function buildLayerE_BaseFrostRing() {
+      const count = 650;
+      const rand = mulberry32(555);
+      const pos = new Float32Array(count * 3);
+      const col = new Float32Array(count * 3);
+      const heights = new Float32Array(count);
+      const sizes = new Float32Array(count);
+      const alphas = new Float32Array(count);
+      const phases = new Float32Array(count);
+      const c = new THREE.Color();
+
+      for (let i = 0; i < count; i++) {
+        const ang = (i / count) * TAU + (rand() - 0.5) * 0.04;
+        const r = TREE.R * 1.07 + (rand() - 0.5) * 0.36;
+        pos[i * 3] = Math.cos(ang) * r;
+        pos[i * 3 + 1] = 0.06 + (rand() - 0.5) * 0.05;
+        pos[i * 3 + 2] = Math.sin(ang) * r;
+
+        heights[i] = 0.01;
+        sizes[i] = 1.6 + rand() * 1.8;
+        alphas[i] = 0.28 + rand() * 0.36;
+        phases[i] = rand() * TAU;
+
+        c.setHex(rand() > 0.4 ? 0xdff2ff : 0x8bc8ff);
+        col[i * 3] = c.r;
+        col[i * 3 + 1] = c.g;
+        col[i * 3 + 2] = c.b;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('aHeight', new THREE.BufferAttribute(heights, 1));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geo.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+      return new THREE.Points(geo, boughDustMat);
+    }
+    treeGroup.add(buildLayerE_BaseFrostRing());
+
+    // Radiant comet-head flare riding at h = revealH during growth
+    const growthCometMat = new THREE.SpriteMaterial({
+      map: glowDotTex,
+      color: 0xe8f7ff,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const growthComet = new THREE.Sprite(growthCometMat);
+    treeGroup.add(growthComet);
+
+    // --- LAYER F: Radiant Starburst Tree Topper (Custom GLSL Billboard Shader) ---
+    const topperMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uTime: treeSharedUniforms.uTime,
+        uIntensity: { value: 0.0 }
+      },
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          // True screen-aligned billboard in view space
+          vec4 mvCenter = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+          mvCenter.xy += position.xy;
+          gl_Position = projectionMatrix * mvCenter;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform float uTime;
+        uniform float uIntensity;
+        varying vec2 vUv;
+
+        void main() {
+          vec2 p = (vUv - 0.5) * 2.0;
+          float r = length(p);
+          if (r > 1.0) discard;
+
+          float ang = atan(p.y, p.x);
+
+          // Intense pure-white crystalline core + soft icy-blue halo
+          float core = exp(-r * 7.8);
+          float halo = exp(-r * 2.8) * 0.42;
+
+          // Sharp 4-point primary elongated light rays
+          float rayH = exp(-abs(p.y) * 26.0) * smoothstep(0.98, 0.0, abs(p.x));
+          float rayV = exp(-abs(p.x) * 26.0) * smoothstep(0.98, 0.0, abs(p.y));
+
+          // Secondary diagonal 4-point crystalline rays
+          vec2 d1 = vec2(p.x + p.y, p.x - p.y) * 0.7071;
+          float diag1 = exp(-abs(d1.y) * 32.0) * smoothstep(0.68, 0.0, abs(d1.x)) * 0.65;
+          float diag2 = exp(-abs(d1.x) * 32.0) * smoothstep(0.68, 0.0, abs(d1.y)) * 0.65;
+
+          // Gentle rotating micro-glint rays
+          float micro = pow(max(0.0, cos(ang * 8.0 + uTime * 0.8)), 16.0) * exp(-r * 3.8) * 0.45;
+
+          float star = core * 1.45 + halo + (rayH + rayV) * 0.95 + diag1 + diag2 + micro;
+          vec3 col = mix(vec3(0.55, 0.84, 1.0), vec3(1.0, 1.0, 1.0), clamp(core * 1.3 + (rayH + rayV) * 0.4, 0.0, 1.0));
+
+          float pulse = 0.90 + 0.10 * sin(uTime * 3.2);
+          gl_FragColor = vec4(col * star * pulse * uIntensity, clamp(star * uIntensity, 0.0, 1.0));
+        }
+      `
+    });
+    const topperMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), topperMat);
+    topperMesh.position.set(0, TREE.H + 0.35, 0);
+    treeGroup.add(topperMesh);
+
+    // =========================================================================
+    // 8. OPENING SHOOTING STAR WITH GLOWING COMET TAIL (0.0s - 4.2s)
+    // =========================================================================
+    const cometGroup = new THREE.Group();
+    scene.add(cometGroup);
+
+    const cometHeadMat = new THREE.SpriteMaterial({
+      map: glowDotTex,
+      color: 0xfff6dc,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false
+    });
+    const cometHead = new THREE.Sprite(cometHeadMat);
+    cometGroup.add(cometHead);
+
+    const TRAIL_LEN = 140;
+    const trailPos = new Float32Array(TRAIL_LEN * 3);
+    const trailCol = new Float32Array(TRAIL_LEN * 3);
+    const trailGeo = new THREE.BufferGeometry();
+    trailGeo.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+    trailGeo.setAttribute('color', new THREE.BufferAttribute(trailCol, 3));
+    const trailMat = new THREE.PointsMaterial({
+      size: 0.24,
+      map: glowDotTex,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    cometGroup.add(new THREE.Points(trailGeo, trailMat));
+
+    const tmpVec = new THREE.Vector3();
+    function updateOpeningComet(t) {
+      const a = TIMELINE.flightStart;
+      const b = TIMELINE.flightEnd;
+      if (t < a || t > b + 0.4) {
+        cometHeadMat.opacity = 0;
+        trailMat.opacity = 0;
+        return;
+      }
+      const rawU = clamp01((t - a) / (b - a));
+      const u = clamp01(hermite(0, 1, 0.45, 1.25, rawU));
+      const fade = t > b ? 1 - clamp01((t - b) / 0.4) : smoothstep(0, 0.08, rawU);
+
+      flightPoint(u, tmpVec);
+      cometHead.position.copy(tmpVec);
+      cometHeadMat.opacity = fade;
+      const s = 1.65 + Math.sin(t * 15) * 0.2;
+      cometHead.scale.set(s, s, 1);
+
+      const posArr = trailGeo.attributes.position.array;
+      const colArr = trailGeo.attributes.color.array;
+      for (let i = 0; i < TRAIL_LEN; i++) {
+        const frac = i / TRAIL_LEN;
+        const tu = Math.max(0, u - frac * 0.24);
+        flightPoint(tu, tmpVec);
+        const jitter = frac * 0.16;
+        posArr[i * 3] = tmpVec.x + Math.sin(i * 12.1 + t * 9) * jitter;
+        posArr[i * 3 + 1] = tmpVec.y + Math.cos(i * 9.3 + t * 9) * jitter;
+        posArr[i * 3 + 2] = tmpVec.z + Math.sin(i * 6.7) * jitter;
+
+        const bVal = Math.pow(1 - frac, 1.75);
+        colArr[i * 3] = 0.98 * bVal;
+        colArr[i * 3 + 1] = (0.93 - frac * 0.16) * bVal;
+        colArr[i * 3 + 2] = (0.82 - frac * 0.18) * bVal;
+      }
+      trailGeo.attributes.position.needsUpdate = true;
+      trailGeo.attributes.color.needsUpdate = true;
+      trailMat.opacity = fade * 0.9;
+    }
+
+    // =========================================================================
+    // 9. INTRICATE 6-POINT DENDRITIC SNOWFLAKES (4 variants, 420 flakes)
+    // =========================================================================
+    const snowGroup = new THREE.Group();
+    scene.add(snowGroup);
+    const snowSystems = [];
+    const snowRand = mulberry32(999);
+
+    for (let v = 0; v < 4; v++) {
+      const count = 105;
+      const pos = new Float32Array(count * 3);
+      const sizes = new Float32Array(count);
+      const alphas = new Float32Array(count);
+      const rots = new Float32Array(count);
+      const meta = [];
+
+      for (let i = 0; i < count; i++) {
+        const x = (snowRand() - 0.5) * 38;
+        const y = snowRand() * 22;
+        const z = -14 + snowRand() * 27;
+        pos[i * 3] = x;
+        pos[i * 3 + 1] = y;
+        pos[i * 3 + 2] = z;
+
+        const isFore = z > 4.5;
+        sizes[i] = isFore ? (14.0 + snowRand() * 14.0) : (5.5 + snowRand() * 7.5);
+        alphas[i] = isFore ? (0.68 + snowRand() * 0.28) : (0.28 + snowRand() * 0.36);
+        rots[i] = snowRand() * TAU;
+
+        meta.push({
+          baseX: x,
+          y,
+          z,
+          vy: 0.6 + snowRand() * 1.0,
+          swayAmp: 0.35 + snowRand() * 0.75,
+          swayFreq: 0.4 + snowRand() * 0.85,
+          rotSpeed: (snowRand() - 0.5) * 0.95,
+          phase: snowRand() * TAU
+        });
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geo.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
+      geo.setAttribute('aRot', new THREE.BufferAttribute(rots, 1));
+
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uMap: { value: snowTextures[v] },
+          uPixelRatio: { value: DPR },
+          uGlobalOpacity: { value: 0.0 }
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.NormalBlending,
+        vertexShader: /* glsl */ `
+          attribute float aSize;
+          attribute float aAlpha;
+          attribute float aRot;
+          uniform float uPixelRatio;
+          uniform float uGlobalOpacity;
+          varying float vAlpha;
+          varying float vRot;
+          void main() {
+            vAlpha = aAlpha * uGlobalOpacity;
+            vRot = aRot;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            float distScale = 15.5 / max(2.0, -mv.z);
+            gl_PointSize = clamp(aSize * uPixelRatio * distScale, 3.0, 52.0 * uPixelRatio);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D uMap;
+          varying float vAlpha;
+          varying float vRot;
+          void main() {
+            vec2 uv = gl_PointCoord - 0.5;
+            float c = cos(vRot);
+            float s = sin(vRot);
+            vec2 ruv = vec2(uv.x * c - uv.y * s, uv.x * s + uv.y * c) + 0.5;
+            if (ruv.x < 0.0 || ruv.x > 1.0 || ruv.y < 0.0 || ruv.y > 1.0) discard;
+            vec4 tex = texture2D(uMap, ruv);
+            float a = tex.a * vAlpha;
+            if (a < 0.02) discard;
+            gl_FragColor = vec4(tex.rgb, a);
+          }
+        `
+      });
+      pixelRatioMaterials.push(mat);
+
+      snowGroup.add(new THREE.Points(geo, mat));
+      snowSystems.push({ geo, mat, meta });
+    }
+
+    function updateSnow(dt, t) {
+      const globalOp = smoothstep(TIMELINE.snowStart, TIMELINE.snowStart + 2.0, t);
+      for (const sys of snowSystems) {
+        sys.mat.uniforms.uGlobalOpacity.value = globalOp;
+        const posArr = sys.geo.attributes.position.array;
+        const rotArr = sys.geo.attributes.aRot.array;
+        for (let i = 0; i < sys.meta.length; i++) {
+          const m = sys.meta[i];
+          m.y = snowWrap(m.y - m.vy * dt, -0.5, 21.5);
+          posArr[i * 3] = m.baseX + Math.sin(t * m.swayFreq + m.phase) * m.swayAmp;
+          posArr[i * 3 + 1] = m.y;
+          posArr[i * 3 + 2] = m.z + Math.cos(t * m.swayFreq * 0.7 + m.phase) * m.swayAmp * 0.4;
+          rotArr[i] += m.rotSpeed * dt;
+        }
+        sys.geo.attributes.position.needsUpdate = true;
+        sys.geo.attributes.aRot.needsUpdate = true;
+      }
+    }
+
+    // =========================================================================
+    // 10. 3D CHRYSANTHEMUM FIREWORKS (Curved Dotted Shimmering Trails)
+    // =========================================================================
+    class ChrysanthemumFireworks {
+      constructor(scene) {
+        this.scene = scene;
+        this.bursts = [];
+      }
+
+      // palette: 0=brilliant gold, 1=cyan-blue, 2=multicolor chrysanthemum, 3=warm rose-gold
+      launch(origin, style = -1) {
+        const s = style >= 0 ? style % 4 : Math.floor(Math.random() * 4);
+        const spokes = 128;
+        const trailDots = 7; // Head + 6 trailing dotted shimmer particles per spoke
+        const totalPts = spokes * trailDots;
+
+        const pos = new Float32Array(totalPts * 3);
+        const col = new Float32Array(totalPts * 3);
+        const vel = new Float32Array(spokes * 3);
+        const headPos = new Float32Array(spokes * 3);
+        const c = new THREE.Color();
+
+        for (let i = 0; i < spokes; i++) {
+          headPos[i * 3] = origin.x;
+          headPos[i * 3 + 1] = origin.y;
+          headPos[i * 3 + 2] = origin.z;
+
+          const u = Math.random();
+          const v = Math.random();
+          const theta = u * TAU;
+          const phi = Math.acos(2 * v - 1);
+          const speed = 3.2 + Math.random() * 2.1;
+
+          vel[i * 3] = Math.sin(phi) * Math.cos(theta) * speed;
+          vel[i * 3 + 1] = Math.cos(phi) * speed;
+          vel[i * 3 + 2] = Math.sin(phi) * Math.sin(theta) * speed;
+
+          if (s === 0) {
+            c.setHex(Math.random() > 0.25 ? 0xffd770 : 0xfff5d1);
+          } else if (s === 1) {
+            c.setHex(Math.random() > 0.35 ? 0x5eeaff : 0x8cb8ff);
+          } else if (s === 2) {
+            const r = Math.random();
+            c.setHex(r < 0.28 ? 0xffd26a : r < 0.54 ? 0x4ef5a8 : r < 0.78 ? 0xff5a82 : 0xb57cff);
+          } else {
+            c.setHex(Math.random() > 0.35 ? 0xff9ec2 : 0xffd59e);
+          }
+
+          for (let d = 0; d < trailDots; d++) {
+            const idx = (i * trailDots + d) * 3;
+            pos[idx] = origin.x;
+            pos[idx + 1] = origin.y;
+            pos[idx + 2] = origin.z;
+
+            const fade = Math.pow(1 - d / trailDots, 1.35);
+            col[idx] = c.r * fade;
+            col[idx + 1] = c.g * fade;
+            col[idx + 2] = c.b * fade;
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+
+        const mat = new THREE.PointsMaterial({
+          size: 0.24,
+          map: glowDotTex,
+          vertexColors: true,
+          transparent: true,
+          opacity: 1.0,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+
+        const points = new THREE.Points(geo, mat);
+        this.scene.add(points);
+
+        this.bursts.push({
+          points, geo, mat,
+          spokes, trailDots,
+          headPos, vel,
+          age: 0,
+          maxAge: 2.75
+        });
+      }
+
+      update(dt) {
+        for (let i = this.bursts.length - 1; i >= 0; i--) {
+          const b = this.bursts[i];
+          b.age += dt;
+          if (b.age >= b.maxAge) {
+            this.scene.remove(b.points);
+            b.geo.dispose();
+            b.mat.dispose();
+            this.bursts.splice(i, 1);
+            continue;
+          }
+
+          const arr = b.geo.attributes.position.array;
+          const drag = Math.pow(0.954, dt * 60);
+          const gravity = 1.95;
+
+          for (let s = 0; s < b.spokes; s++) {
+            const si = s * 3;
+            b.vel[si] *= drag;
+            b.vel[si + 1] = b.vel[si + 1] * drag - gravity * dt;
+            b.vel[si + 2] *= drag;
+
+            b.headPos[si] += b.vel[si] * dt;
+            b.headPos[si + 1] += b.vel[si + 1] * dt;
+            b.headPos[si + 2] += b.vel[si + 2] * dt;
+
+            // Place dotted trail along curved velocity + gravity arc
+            for (let d = 0; d < b.trailDots; d++) {
+              const dtBack = d * 0.042;
+              const idx = (s * b.trailDots + d) * 3;
+              arr[idx] = b.headPos[si] - b.vel[si] * dtBack;
+              arr[idx + 1] = b.headPos[si + 1] - b.vel[si + 1] * dtBack + 0.5 * gravity * dtBack * dtBack;
+              arr[idx + 2] = b.headPos[si + 2] - b.vel[si + 2] * dtBack;
+            }
+          }
+          b.geo.attributes.position.needsUpdate = true;
+
+          const life = 1 - b.age / b.maxAge;
+          const crackle = b.age > b.maxAge * 0.65 ? (0.72 + 0.28 * Math.sin(b.age * 38.0 + i * 5.0)) : 1.0;
+          b.mat.opacity = Math.pow(life, 1.35) * crackle;
+        }
+      }
+    }
+
+    const fireworks = new ChrysanthemumFireworks(scene);
+    const scheduledFireworks = [
+      { time: 10.5, pos: new THREE.Vector3(-7.6, 8.8, -5.8), style: 0, fired: false },
+      { time: 11.7, pos: new THREE.Vector3(7.6, 8.6, -5.5),  style: 1, fired: false },
+      { time: 13.2, pos: new THREE.Vector3(-7.2, 9.6, -6.2), style: 2, fired: false },
+      { time: 14.6, pos: new THREE.Vector3(7.4, 9.4, -6.0),  style: 3, fired: false },
+      { time: 16.0, pos: new THREE.Vector3(-8.0, 8.4, -5.8), style: 1, fired: false }
+    ];
+
+    // =========================================================================
+    // 11. GRAND FINALE: 7x11 RAINBOW DOT-MATRIX "2026" & 3 NESTED DOTTED HEARTS
+    // =========================================================================
+    function createDotMatrix2026() {
+      // Sleek, crisp 7x11 dot-matrix font
+      const DIGITS = {
+        '2': [
+          '0111110',
+          '1100011',
+          '0000011',
+          '0000011',
+          '0000110',
+          '0011100',
+          '0110000',
+          '1100000',
+          '1100000',
+          '1100000',
+          '1111111'
+        ],
+        '0': [
+          '0111110',
+          '1100011',
+          '1100011',
+          '1100111',
+          '1101011',
+          '1101011',
+          '1110011',
+          '1100011',
+          '1100011',
+          '1100011',
+          '0111110'
+        ],
+        '6': [
+          '0111110',
+          '1100011',
+          '1100000',
+          '1100000',
+          '1111110',
+          '1100011',
+          '1100011',
+          '1100011',
+          '1100011',
+          '1100011',
+          '0111110'
+        ]
+      };
+
+      const text = '2026';
+      const spacing = 0.135;
+      const charGap = 2;
+      const totalCols = text.length * 7 + (text.length - 1) * charGap;
+      const pts = [];
+      const cols = [];
+      const delays = [];
+
+      const stops = [
+        new THREE.Color(0x9bff72), // bright lime-green
+        new THREE.Color(0x5ef0ff), // cyan
+        new THREE.Color(0x7fa6ff), // sky-blue
+        new THREE.Color(0xff73e2)  // magenta-pink
+      ];
+      const c = new THREE.Color();
+
+      let colOffset = 0;
+      for (const ch of text) {
+        const grid = DIGITS[ch];
+        for (let row = 0; row < 11; row++) {
+          for (let col = 0; col < 7; col++) {
+            if (grid[row][col] === '1') {
+              const gx = colOffset + col;
+              const x = (gx - (totalCols - 1) / 2) * spacing;
+              const y = (5 - row) * spacing;
+              pts.push(x, y, 0);
+
+              const u = clamp01(gx / Math.max(1, totalCols - 1));
+              const scaled = u * (stops.length - 1);
+              const idx = Math.min(stops.length - 2, Math.floor(scaled));
+              c.lerpColors(stops[idx], stops[idx + 1], scaled - idx);
+              cols.push(c.r, c.g, c.b);
+              delays.push(u * 0.55 + Math.random() * 0.25);
+            }
+          }
+        }
+        colOffset += 7 + charGap;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      geo.setAttribute('aColor', new THREE.Float32BufferAttribute(cols, 3));
+      geo.setAttribute('aDelay', new THREE.Float32BufferAttribute(delays, 1));
+
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uProgress: { value: 0.0 },
+          uTime: treeSharedUniforms.uTime,
+          uPixelRatio: treeSharedUniforms.uPixelRatio
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: /* glsl */ `
+          attribute vec3 aColor;
+          attribute float aDelay;
+          uniform float uProgress;
+          uniform float uTime;
+          uniform float uPixelRatio;
+          varying vec3 vColor;
+          varying float vAlpha;
+          void main() {
+            float appear = smoothstep(aDelay, aDelay + 0.35, uProgress);
+            float shimmer = 0.85 + 0.15 * sin(uTime * 3.2 + aDelay * 12.0);
+            vColor = aColor;
+            vAlpha = appear * shimmer;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            float distScale = 16.0 / max(1.5, -mv.z);
+            gl_PointSize = clamp(5.8 * uPixelRatio * distScale, 0.0, 14.0 * uPixelRatio) * step(0.01, vAlpha);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vColor;
+          varying float vAlpha;
+          void main() {
+            float d = length(gl_PointCoord - 0.5);
+            if (d > 0.5) discard;
+            float led = smoothstep(0.5, 0.14, d);
+            gl_FragColor = vec4(vColor, led * vAlpha);
+          }
+        `
+      });
+      pixelRatioMaterials.push(mat);
+
+      const mesh = new THREE.Points(geo, mat);
+      mesh.position.set(-6.3, 8.6, -2.5);
+      mesh.rotation.y = 0.14;
+      return mesh;
+    }
+
+    function createNestedDottedHearts() {
+      const pts = [];
+      const cols = [];
+      const delays = [];
+      const c1 = new THREE.Color(0xff7eb3); // rose-pink
+      const c2 = new THREE.Color(0xffb57a); // warm coral-gold
+      const c3 = new THREE.Color(0xc5b8ff); // icy lavender
+      const cTmp = new THREE.Color();
+
+      const layers = [
+        { scale: 0.118, count: 74, delayBase: 0.0 },
+        { scale: 0.092, count: 58, delayBase: 0.18 },
+        { scale: 0.066, count: 44, delayBase: 0.36 }
+      ];
+
+      for (const layer of layers) {
+        for (let i = 0; i < layer.count; i++) {
+          const u = i / layer.count;
+          const t = u * TAU;
+          const hx = 16 * Math.pow(Math.sin(t), 3) * layer.scale;
+          const hy = (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * layer.scale;
+          pts.push(hx, hy, 0);
+
+          const mixFactor = 0.5 + 0.5 * Math.sin(t);
+          if (layer.scale > 0.10) cTmp.lerpColors(c1, c2, mixFactor);
+          else if (layer.scale > 0.08) cTmp.lerpColors(c2, c1, mixFactor);
+          else cTmp.lerpColors(c3, c1, mixFactor);
+
+          cols.push(cTmp.r, cTmp.g, cTmp.b);
+          delays.push(layer.delayBase + Math.random() * 0.35);
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+      geo.setAttribute('aColor', new THREE.Float32BufferAttribute(cols, 3));
+      geo.setAttribute('aDelay', new THREE.Float32BufferAttribute(delays, 1));
+
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uProgress: { value: 0.0 },
+          uTime: treeSharedUniforms.uTime,
+          uPixelRatio: treeSharedUniforms.uPixelRatio
+        },
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        vertexShader: /* glsl */ `
+          attribute vec3 aColor;
+          attribute float aDelay;
+          uniform float uProgress;
+          uniform float uTime;
+          uniform float uPixelRatio;
+          varying vec3 vColor;
+          varying float vAlpha;
+          void main() {
+            float appear = smoothstep(aDelay, aDelay + 0.35, uProgress);
+            float shimmer = 0.84 + 0.16 * sin(uTime * 3.0 + aDelay * 10.0);
+            vColor = aColor;
+            vAlpha = appear * shimmer;
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            float distScale = 16.0 / max(1.5, -mv.z);
+            gl_PointSize = clamp(5.4 * uPixelRatio * distScale, 0.0, 13.0 * uPixelRatio) * step(0.01, vAlpha);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vColor;
+          varying float vAlpha;
+          void main() {
+            float d = length(gl_PointCoord - 0.5);
+            if (d > 0.5) discard;
+            float dotGlow = smoothstep(0.5, 0.12, d);
+            gl_FragColor = vec4(vColor, dotGlow * vAlpha);
+          }
+        `
+      });
+      pixelRatioMaterials.push(mat);
+
+      const mesh = new THREE.Points(geo, mat);
+      mesh.position.set(6.3, 8.6, -2.5);
+      mesh.rotation.y = -0.14;
+      mesh.rotation.z = -0.14; // ~8° clockwise tilt
+      return mesh;
+    }
+
+    const dotMatrix2026 = createDotMatrix2026();
+    const nestedHearts = createNestedDottedHearts();
+    scene.add(dotMatrix2026);
+    scene.add(nestedHearts);
+
+    // =========================================================================
+    // 12. WEB AUDIO API CRYSTALLINE MUSIC-BOX CHRISTMAS MELODY
+    // =========================================================================
+    class MusicBoxAudio {
+      constructor() {
+        this.ctx = null;
+        this.playing = false;
+        this.timer = null;
+        this.step = 0;
+        // "We Wish You a Merry Christmas"
+        this.notes = [
+          392.00, 523.25, 523.25, 587.33, 523.25, 493.88, 440.00, 440.00,
+          440.00, 587.33, 587.33, 659.25, 587.33, 523.25, 493.88, 392.00,
+          392.00, 659.25, 659.25, 698.46, 659.25, 587.33, 523.25, 440.00,
+          392.00, 392.00, 440.00, 587.33, 493.88, 523.25, 0, 0
+        ];
+      }
+
+      playNote(freq) {
+        if (!this.ctx || freq <= 0) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const over = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        const overGain = this.ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        over.type = 'triangle';
+        over.frequency.setValueAtTime(freq * 2, now);
+        overGain.gain.value = 0.14;
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(0.065, now + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
+
+        osc.connect(gain);
+        over.connect(overGain);
+        overGain.connect(gain);
+        gain.connect(this.ctx.destination);
+
+        osc.start(now);
+        over.start(now);
+        osc.stop(now + 1.5);
+        over.stop(now + 1.5);
+      }
+
+      toggle() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') this.ctx.resume();
+        this.playing = !this.playing;
+        if (this.playing) {
+          this.playNote(this.notes[this.step % this.notes.length]);
+          this.step++;
+          this.timer = setInterval(() => {
+            if (!this.playing) return;
+            this.playNote(this.notes[this.step % this.notes.length]);
+            this.step++;
+          }, 460);
+        } else {
+          clearInterval(this.timer);
+          this.timer = null;
+        }
+        return this.playing;
+      }
+    }
+    const musicBox = new MusicBoxAudio();
+
+    // =========================================================================
+    // 13. UI CONTROLS, INTERACTIVE FIREWORKS & RESIZE
+    // =========================================================================
+    const merryEl = document.getElementById('merry-christmas');
+    const btnReplay = document.getElementById('btn-replay');
+    const btnFirework = document.getElementById('btn-firework');
+    const btnMusic = document.getElementById('btn-music');
+    const brightnessSlider = document.getElementById('brightness-slider');
+
+    let timelineElapsed = 0;
+    let nextAmbientFirework = 18.0;
+
+    function resetTimeline() {
+      timelineElapsed = 0;
+      nextAmbientFirework = 18.0;
+      userTookCamera = false;
+      camera.position.copy(CAM_START_POS);
+      controls.target.copy(CAM_START_TGT);
+      controls.update();
+      merryEl.classList.remove('visible');
+      for (const fw of scheduledFireworks) fw.fired = false;
+      dotMatrix2026.material.uniforms.uProgress.value = 0;
+      nestedHearts.material.uniforms.uProgress.value = 0;
+      topperMat.uniforms.uIntensity.value = 0;
+    }
+
+    btnReplay.addEventListener('click', resetTimeline);
+
+    btnFirework.addEventListener('click', () => {
+      fireworks.launch(new THREE.Vector3(-7.4 - Math.random() * 1.8, 8.2 + Math.random() * 2.2, -5.6), Math.floor(Math.random() * 4));
+      fireworks.launch(new THREE.Vector3(7.4 + Math.random() * 1.8, 8.2 + Math.random() * 2.2, -5.6), Math.floor(Math.random() * 4));
+    });
+
+    btnMusic.addEventListener('click', () => {
+      const on = musicBox.toggle();
+      btnMusic.classList.toggle('active', on);
+      btnMusic.textContent = on ? '🎵 音乐:开' : '🎵 音乐';
+    });
+
+    brightnessSlider.addEventListener('input', (e) => {
+      renderer.toneMappingExposure = parseFloat(e.target.value);
+    });
+
+    // Click anywhere on sky to launch a firework (ignoring OrbitControls drag)
+    const pointerDownPos = { x: 0, y: 0 };
+    const raycaster = new THREE.Raycaster();
+    const pointerNDC = new THREE.Vector2();
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      pointerDownPos.x = e.clientX;
+      pointerDownPos.y = e.clientY;
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
+      pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+      pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      raycaster.setFromCamera(pointerNDC, camera);
+      const targetPos = new THREE.Vector3();
+      raycaster.ray.at(21, targetPos);
+      targetPos.y = Math.max(4.0, targetPos.y);
+      fireworks.launch(targetPos);
+    });
+
+    window.addEventListener('resize', () => {
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const newDpr = Math.min(window.devicePixelRatio || 1, 2);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setPixelRatio(newDpr);
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      treeSharedUniforms.uPixelRatio.value = newDpr;
+      for (const m of pixelRatioMaterials) {
+        if (m.uniforms && m.uniforms.uPixelRatio) m.uniforms.uPixelRatio.value = newDpr;
+      }
+    });
+
+    // =========================================================================
+    // 14. MAIN 60FPS ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const spiralHeadPos = new THREE.Vector3();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      timelineElapsed += dt;
+      const t = timelineElapsed;
+
+      // 1. Cinematic Camera Glide (4.2s - 9.2s) unless user took over
+      if (!userTookCamera) {
+        const camU = smoothstep(TIMELINE.growStart, TIMELINE.growEnd, t);
+        camera.position.lerpVectors(CAM_START_POS, CAM_END_POS, camU);
+        controls.target.lerpVectors(CAM_START_TGT, CAM_END_TGT, camU);
+      }
+
+      // 2. Stars, Aurora Curtains & Golden Ground Vortex
+      starfieldMat.uniforms.uTime.value = t;
+      const auroraFade = smoothstep(TIMELINE.auroraStart, TIMELINE.auroraEnd, t);
+      auroraUniforms.uTime.value = t;
+      auroraUniforms.uOpacity.value = auroraFade * 0.72;
+
+      vortexMat.uniforms.uTime.value = t;
+      vortexMat.uniforms.uAuroraMix.value = auroraFade;
+      vortexFloor.rotation.y = t * 0.10;
+
+      // 3. Dendritic Snowflakes
+      updateSnow(dt, t);
+
+      // 4. Opening Shooting Star (0.0s - 4.2s)
+      updateOpeningComet(t);
+
+      // 5. Crystal Christmas Tree Growth (4.2s - 9.2s) & Smooth Rotation
+      const revealH = growProgress(t);
+      treeSharedUniforms.uRevealH.value = revealH;
+      treeSharedUniforms.uTime.value = t;
+      treeGroup.rotation.y = spinAngle(t);
+
+      // Radiant comet head riding at h = revealH during growth
+      if (revealH > 0.005 && revealH < 0.995) {
+        spiralPoint(revealH, spiralHeadPos);
+        growthComet.position.copy(spiralHeadPos);
+        growthCometMat.opacity = 0.95;
+        const cs = 1.15 + Math.sin(t * 18) * 0.18;
+        growthComet.scale.set(cs, cs, 1);
+      } else {
+        growthCometMat.opacity = 0;
+      }
+
+      // Radiant Starburst Topper ignites at 9.2s
+      const topReveal = smoothstep(TIMELINE.topperTime, TIMELINE.topperTime + 0.85, t);
+      topperMat.uniforms.uIntensity.value = topReveal;
+
+      // 6. Glowing "Merry Christmas" Calligraphy (9.8s+)
+      if (t >= TIMELINE.textStart && !merryEl.classList.contains('visible')) {
+        merryEl.classList.add('visible');
+      }
+
+      // 7. Scheduled & Ambient 3D Chrysanthemum Fireworks
+      for (const fw of scheduledFireworks) {
+        if (!fw.fired && t >= fw.time) {
+          fw.fired = true;
+          fireworks.launch(fw.pos, fw.style);
+        }
+      }
+      if (t >= nextAmbientFirework) {
+        nextAmbientFirework = t + 3.6 + Math.random() * 2.4;
+        const side = Math.random() > 0.5 ? 1 : -1;
+        fireworks.launch(new THREE.Vector3(
+          side * (6.8 + Math.random() * 2.4),
+          8.2 + Math.random() * 2.2,
+          -5.5 - Math.random() * 2.0
+        ));
+      }
+      fireworks.update(dt);
+
+      // 8. Grand Finale: "2026" Rainbow Dot-Matrix & 3 Nested Dotted Hearts (16.5s+)
+      const finaleProg = smoothstep(TIMELINE.finaleStart, TIMELINE.finaleEnd, t);
+      dotMatrix2026.material.uniforms.uProgress.value = finaleProg;
+      nestedHearts.material.uniforms.uProgress.value = finaleProg;
+      if (finaleProg > 0) {
+        nestedHearts.scale.setScalar(1.0 + Math.sin(t * 2.5) * 0.032);
+      }
+
+      controls.update();
+      composer.render();
+    }
+
+    window.onload = function () {
+      animate();
+    };
+  </script>
+</body>
+</html>
