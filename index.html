@@ -124,6 +124,34 @@
       box-shadow: inset 0 0 0 1px rgba(155, 215, 255, 0.48);
     }
 
+    .ctrl-select {
+      appearance: none;
+      -webkit-appearance: none;
+      border: 1px solid rgba(165, 205, 245, 0.22);
+      background: rgba(10, 18, 36, 0.72);
+      color: rgba(235, 245, 255, 0.92);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 9999px;
+      cursor: pointer;
+      outline: none;
+      max-width: 132px;
+      text-overflow: ellipsis;
+      transition: background 0.2s ease, border-color 0.2s ease;
+    }
+
+    .ctrl-select:hover,
+    .ctrl-select:focus {
+      background: rgba(20, 34, 62, 0.88);
+      border-color: rgba(165, 205, 245, 0.48);
+    }
+
+    .ctrl-select option {
+      background: #0a1224;
+      color: #eef7ff;
+    }
+
     .slider-wrap {
       display: inline-flex;
       align-items: center;
@@ -192,7 +220,15 @@
   <div id="controls-pill">
     <button id="btn-replay" class="ctrl-btn" title="从0秒重新播放完整动画">↻ 重播</button>
     <button id="btn-firework" class="ctrl-btn" title="发射左右双响烟花">🎆 放烟花</button>
-    <button id="btn-music" class="ctrl-btn" title="开启/关闭八音盒圣诞旋律">🎵 音乐</button>
+    <button id="btn-music" class="ctrl-btn" title="开启/关闭背景音乐">🎵 音乐</button>
+    <select id="music-select" class="ctrl-select" title="切换圣诞曲目">
+      <option value="jingle">铃儿响叮当</option>
+      <option value="wish">祝你圣诞快乐</option>
+      <option value="silent">平安夜</option>
+      <option value="lawrence">圣诞快乐劳伦斯</option>
+    </select>
+    <button id="btn-upload-music" class="ctrl-btn" title="选择本地 MP3/WAV/M4A 音乐播放">📂 选本地歌</button>
+    <input id="music-file" type="file" accept="audio/*" hidden />
     <label class="slider-wrap" title="微调画面亮度">
       <span>亮度</span>
       <input id="brightness-slider" type="range" min="0.70" max="1.35" step="0.02" value="1.00" />
@@ -286,22 +322,50 @@
            + (u3 - u2) * m1;
     }
 
-    // Exact 7-tier flared, scalloped pine-bough silhouette
-    function treeRadius(h, angle, tier) {
-      const base = h * TREE.TIERS - tier;
-      const flare = 0.88 + 0.48 * Math.pow(Math.max(0, 1 - base), 0.75);
-      const tierScale = 1 - 0.045 * Math.sin(tier * 2.4 + 1.1) + 0.035 * Math.sin(tier * 4.1);
-      const ripple = 1 + 0.055 * Math.sin(angle * TREE.branches + tier * 3.9)
-                       + 0.048 * Math.sin(angle * 3 - tier * 1.4);
-      return Math.max(0.03, (1 - h * 0.965)) * flare * tierScale * ripple * TREE.R;
+    // =========================================================================
+    // 2B. LUSH 7-TIER SCALLOPED CRYSTAL PINE SILHOUETTE & ORGANIC FROND HELPERS
+    // =========================================================================
+    function boughLobe(angle, tier) {
+      // Multi-harmonic asymmetric pine frond lobes (0..1) so tiers look like organic overhanging boughs
+      const n1 = Math.sin(angle * TREE.branches + tier * 2.45);
+      const n2 = Math.sin(angle * (TREE.branches - 3) - tier * 1.65) * 0.45;
+      const n3 = Math.cos(angle * 3 + tier * 1.15) * 0.30;
+      return clamp01(0.5 + 0.30 * (n1 + n2 + n3));
     }
 
-    function spiralPoint(h, target = new THREE.Vector3()) {
-      const ang = Math.PI * 2 * TREE.spiralTurns * h + TREE.spiralPhase;
-      const r = (1 - h * 0.96) * TREE.R * 1.09 + 0.14;
+    function treeRadius(h, angle, tier) {
+      const base = clamp01(h * TREE.TIERS - tier); // 0 at tier bottom skirt, 1 at tucked top
+      const skirt = Math.pow(1 - base, 0.92);
+      // Natural lush evergreen layering: overhanging bough skirt (1.36) tucking smoothly to waist (0.70)
+      const flare = 0.70 + 0.66 * skirt;
+      const tierScale = 1 - 0.04 * Math.sin(tier * 2.4 + 1.1) + 0.035 * Math.sin(tier * 4.1);
+      const lobe = boughLobe(angle, tier);
+      const scallopAmp = 0.35 + 0.65 * skirt;
+      const ripple = 1 + scallopAmp * ((lobe - 0.5) * 0.24);
+      // Majestic slightly-concave evergreen cone matching the reference silhouette
+      const cone = Math.max(0.025, Math.pow(Math.max(0, 1 - h * 0.965), 0.96));
+      return cone * flare * tierScale * ripple * (TREE.R * 1.03);
+    }
+
+    // Per-lobe organic downward bough arch so protruding pine fronds droop naturally over lower tiers
+    function boughY(h, angle, tier, base, radialFactor) {
+      const tierDroopScale = tier === 0 ? 0.32 : 1.0;
+      const outerWeight = smoothstep(0.42, 1.02, radialFactor);
+      const lobe = boughLobe(angle, tier);
+      const droop = -(0.16 + 0.14 * lobe) * Math.pow(1 - base, 1.75) * (1 - h * 0.52) * outerWeight * tierDroopScale;
+      return Math.max(0.08, h * TREE.H + 0.22 + droop);
+    }
+
+    function spiralPoint(h, target = new THREE.Vector3(), phaseOffset = 0, radiusScale = 1.0) {
+      const ang = Math.PI * 2 * TREE.spiralTurns * h + TREE.spiralPhase + phaseOffset;
+      // Graceful organic ribbon path with soft base sweep & subtle floating undulation
+      const baseSweep = 0.34 * Math.pow(Math.max(0, 1 - h * 5.2), 2.2);
+      const organicWave = Math.sin(h * TAU * 2.5 + 0.6) * 0.085 * (1 - h * 0.7);
+      const yWave = Math.sin(h * TAU * 3.0 + phaseOffset) * 0.09 * (1 - h * 0.5);
+      const r = ((1 - h * 0.985) * TREE.R * 1.19 + 0.06 + baseSweep + organicWave) * radiusScale;
       return target.set(
         Math.cos(ang) * r,
-        h * TREE.H + 0.12,
+        Math.max(0.10, h * TREE.H + 0.22 + yWave),
         -Math.sin(ang) * r
       );
     }
@@ -514,12 +578,12 @@
 
     const composer = new EffectComposer(renderer);
     composer.addPass(new RenderPass(scene, camera));
-    // Precisely calibrated Bloom: razor-sharp tree filigree + jewel-like halos
+    // Calibrated Diamond Bloom: crisp glittering star highlights without milky white fog
     const bloomPass = new UnrealBloomPass(
       new THREE.Vector2(window.innerWidth, window.innerHeight),
-      0.52,
-      0.55,
-      0.58
+      0.46,
+      0.45,
+      0.62
     );
     composer.addPass(bloomPass);
     composer.addPass(new OutputPass());
@@ -528,7 +592,7 @@
     const pixelRatioMaterials = [];
 
     // =========================================================================
-    // 5. DEEP STARFIELD, MOONLIT SNOW MOUNTAINS & 3-LAYER AURORA BOREALIS
+    // 5. DEEP STARFIELD & 3-LAYER AURORA BOREALIS
     // =========================================================================
     const starfieldMat = new THREE.ShaderMaterial({
       uniforms: {
@@ -579,9 +643,9 @@
       for (let i = 0; i < count; i++) {
         const r = 68 + rand() * 55;
         const theta = rand() * TAU;
-        const phi = rand() * Math.PI * 0.47;
+        const phi = rand() * Math.PI * 0.495;
         pos[i * 3] = r * Math.sin(phi) * Math.cos(theta);
-        pos[i * 3 + 1] = r * Math.cos(phi) + 1.5;
+        pos[i * 3 + 1] = r * Math.cos(phi) + 0.4;
         pos[i * 3 + 2] = r * Math.sin(phi) * Math.sin(theta);
 
         const tint = rand();
@@ -604,116 +668,6 @@
       return new THREE.Points(geo, starfieldMat);
     }
     scene.add(createStarfield());
-
-    // Moonlit Snow-Capped Mountains curving along distant horizon (radius ~48)
-    function createMoonlitMountains() {
-      const radius = 48.0;
-      const segsX = 200;
-      const segsY = 18;
-      const positions = [];
-      const uvs = [];
-      const ridgeHeights = [];
-      const indices = [];
-
-      const peakHeightAt = (ang) => {
-        // Open valley right behind the tree (ang ~ -PI/2), dramatic peaks framing left & right
-        const frontDist = Math.abs(Math.sin(ang * 0.5 + Math.PI * 0.25));
-        const frame = 0.42 + 0.58 * smoothstep(0.12, 0.72, frontDist);
-        const h1 = Math.abs(Math.sin(ang * 4.5 + 0.6)) * 5.8;
-        const h2 = Math.abs(Math.sin(ang * 11.0 + 1.9)) * 2.5;
-        const h3 = Math.abs(Math.cos(ang * 23.0 + 0.4)) * 1.05;
-        return (h1 + h2 + h3) * frame + 1.1;
-      };
-
-      for (let ix = 0; ix <= segsX; ix++) {
-        const u = ix / segsX;
-        const ang = u * TAU;
-        const maxH = peakHeightAt(ang);
-        const cx = Math.cos(ang) * radius;
-        const cz = Math.sin(ang) * radius;
-
-        for (let iy = 0; iy <= segsY; iy++) {
-          const v = iy / segsY;
-          const y = -0.5 + v * maxH;
-          positions.push(cx, y, cz);
-          uvs.push(u, v);
-          ridgeHeights.push(maxH);
-        }
-      }
-
-      const row = segsY + 1;
-      for (let ix = 0; ix < segsX; ix++) {
-        for (let iy = 0; iy < segsY; iy++) {
-          const a = ix * row + iy;
-          const b = (ix + 1) * row + iy;
-          const c = (ix + 1) * row + (iy + 1);
-          const d = ix * row + (iy + 1);
-          indices.push(a, b, d, b, c, d);
-        }
-      }
-
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-      geo.setAttribute('aPeakH', new THREE.Float32BufferAttribute(ridgeHeights, 1));
-      geo.setIndex(indices);
-
-      const mat = new THREE.ShaderMaterial({
-        transparent: true,
-        depthWrite: true,
-        side: THREE.DoubleSide,
-        vertexShader: /* glsl */ `
-          attribute float aPeakH;
-          varying vec2 vUv;
-          varying float vPeakH;
-          void main() {
-            vUv = uv;
-            vPeakH = aPeakH;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-          }
-        `,
-        fragmentShader: /* glsl */ `
-          varying vec2 vUv;
-          varying float vPeakH;
-
-          float hash(vec2 p) {
-            return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-          }
-          float noise(vec2 p) {
-            vec2 i = floor(p);
-            vec2 f = fract(p);
-            vec2 u = f * f * (3.0 - 2.0 * f);
-            return mix(
-              mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x),
-              mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
-              u.y
-            );
-          }
-
-          void main() {
-            float slopeNoise = noise(vec2(vUv.x * 48.0, vUv.y * 6.0));
-            vec3 darkIndigo = vec3(0.022, 0.048, 0.115);
-            vec3 midSlate   = vec3(0.065, 0.125, 0.245);
-            vec3 moonSnow   = vec3(0.56, 0.76, 0.96);
-
-            // Moonlit snow ridges & faceted alpine highlights
-            float snowLine = smoothstep(0.60, 0.96, vUv.y + (slopeNoise - 0.5) * 0.22);
-            float ridgeRim = smoothstep(0.91, 1.0, vUv.y);
-            vec3 col = mix(darkIndigo, midSlate, smoothstep(0.15, 0.72, vUv.y) * (0.6 + 0.4 * slopeNoise));
-            col = mix(col, moonSnow, snowLine * 0.48 + ridgeRim * 0.62);
-
-            // Soft frosty mist glow along the mountain base
-            float baseMist = smoothstep(0.24, 0.0, vUv.y);
-            col += vec3(0.12, 0.24, 0.42) * baseMist * 0.65;
-
-            gl_FragColor = vec4(col, 0.96);
-          }
-        `
-      });
-
-      return new THREE.Mesh(geo, mat);
-    }
-    scene.add(createMoonlitMountains());
 
     // 3 Layered Vivid Aurora Borealis Curtains (Emerald/Cyan-Teal -> Royal Violet/Magenta)
     const auroraUniforms = {
@@ -974,7 +928,7 @@
     scene.add(vortexFloor);
 
     // =========================================================================
-    // 7. THE CRYSTAL STARDUST CHRISTMAS TREE (6 LAYERED COMPONENTS)
+    // 7. THE CRYSTAL STARDUST CHRISTMAS TREE (6 HIGH-DENSITY LAYERED COMPONENTS)
     // =========================================================================
     const treeGroup = new THREE.Group();
     scene.add(treeGroup);
@@ -985,7 +939,7 @@
       uPixelRatio: { value: DPR }
     };
 
-    // --- LAYER A: Fine Diamond-Frost Bough Dust (24,000 crisp micro-particles) ---
+    // --- LAYER A: High-Density Razor-Sharp Crystal Frost Foliage (34,000 diamond micro-grains) ---
     const boughDustMat = new THREE.ShaderMaterial({
       uniforms: {
         uRevealH: treeSharedUniforms.uRevealH,
@@ -1009,16 +963,22 @@
 
         void main() {
           float reveal = smoothstep(aHeight - 0.045, aHeight + 0.008, uRevealH);
-          float twinkle = 0.72 + 0.28 * sin(uTime * 3.0 + aPhase);
-          float frontWave = exp(-pow((aHeight - uRevealH) * 26.0, 2.0)) * step(0.01, uRevealH) * step(uRevealH, 0.99);
-
-          vColor = aColor + vec3(0.32, 0.62, 0.95) * frontWave;
-          vAlpha = reveal * aAlpha * twinkle + frontWave * 0.35;
+          float twinkle = 0.66 + 0.34 * sin(uTime * 3.8 + aPhase);
+          float frontWave = exp(-pow((aHeight - uRevealH) * 24.0, 2.0)) * step(0.01, uRevealH) * step(uRevealH, 0.99);
 
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vec4 mvAxis = modelViewMatrix * vec4(0.0, position.y, 0.0, 1.0);
+          // True 3D front/back self-occlusion: front boughs sparkle crisp snow-white while back recesses soften
+          float dz = mv.z - mvAxis.z;
+          float depthShade = mix(0.36, 1.12, smoothstep(-2.6, 1.8, dz));
+          vec3 depthTint = mix(aColor * vec3(0.62, 0.80, 1.06), aColor, smoothstep(-2.2, 1.0, dz));
+
+          vColor = depthTint + vec3(0.38, 0.68, 0.98) * frontWave;
+          vAlpha = reveal * aAlpha * twinkle * depthShade + frontWave * 0.30;
+
           float distScale = 16.0 / max(1.5, -mv.z);
-          float pt = aSize * uPixelRatio * distScale * (1.0 + frontWave * 0.35);
-          gl_PointSize = clamp(pt, 0.0, 14.0 * uPixelRatio) * step(0.005, vAlpha);
+          float pt = aSize * uPixelRatio * distScale * (1.0 + frontWave * 0.32);
+          gl_PointSize = clamp(pt, 0.0, 11.0 * uPixelRatio) * step(0.005, vAlpha);
           gl_Position = projectionMatrix * mv;
         }
       `,
@@ -1028,8 +988,8 @@
         void main() {
           float dist = length(gl_PointCoord - 0.5);
           if (dist > 0.5) discard;
-          // Sharp diamond-point falloff keeps fine particles razor-crisp
-          float spark = pow(max(0.0, 1.0 - dist * 2.0), 2.6);
+          // Razor-crisp diamond crystal pinpoint falloff: sparkling frost without hazy white fog
+          float spark = pow(max(0.0, 1.0 - dist * 2.0), 3.25);
           gl_FragColor = vec4(vColor, spark * vAlpha);
         }
       `
@@ -1037,7 +997,8 @@
     pixelRatioMaterials.push(boughDustMat);
 
     function buildLayerA_BoughDust() {
-      const count = 24000;
+      const count = 34000;
+      const outerShellCount = 26000;
       const rand = mulberry32(1225);
       const pos = new Float32Array(count * 3);
       const col = new Float32Array(count * 3);
@@ -1046,46 +1007,85 @@
       const alphas = new Float32Array(count);
       const phases = new Float32Array(count);
 
-      const cFrostWhite = new THREE.Color(0xf4f9ff);
-      const cIceBlue = new THREE.Color(0xb8deff);
-      const cGlacial = new THREE.Color(0x7db8f5);
-      const cSapphire = new THREE.Color(0x3d6cb8);
+      const cPureFrost = new THREE.Color(0xf8fcff);
+      const cSilverIce = new THREE.Color(0xcde8ff);
+      const cGlacial = new THREE.Color(0x7cbcf7);
+      const cWinterBlue = new THREE.Color(0x3a6ec0);
+      const cDeepIce = new THREE.Color(0x1d3f82);
       const cTmp = new THREE.Color();
 
-      for (let i = 0; i < count; i++) {
-        // Weighted toward lower wider tiers for uniform surface density
-        const h = 1 - Math.sqrt(rand());
+      // Part 1: Lush 7-tier scalloped pine-bough foliage clustered organically toward frond lobes
+      for (let i = 0; i < outerShellCount; i++) {
+        let h = 1 - Math.sqrt(rand());
         const tier = Math.min(TREE.TIERS - 1, Math.floor(h * TREE.TIERS));
-        const base = clamp01(h * TREE.TIERS - tier); // 0 at tier bottom, 1 at tier top
-        const angle = rand() * TAU;
-        const maxR = treeRadius(h, angle, tier);
+        let base = clamp01(h * TREE.TIERS - tier);
 
-        // 70% outer scalloped shell (0.82..1.03), 30% deeper inner core (0.35..0.82)
-        const isOuter = rand() < 0.70;
-        const radialFactor = isOuter
-          ? (0.82 + rand() * 0.21)
-          : (0.35 + rand() * 0.47);
+        // Gentle shadow fold beneath overhanging tiers (natural recess, no harsh gaps)
+        if (base > 0.78 && rand() < 0.42) {
+          base = Math.pow(rand(), 1.35) * 0.62;
+          h = clamp01((tier + base) / TREE.TIERS);
+        }
+
+        // Bias angular density slightly toward protruding pine fronds
+        let angle = rand() * TAU;
+        let lobe = boughLobe(angle, tier);
+        if (lobe < 0.36 && rand() < 0.38) {
+          angle = rand() * TAU;
+          lobe = boughLobe(angle, tier);
+        }
+
+        const maxR = treeRadius(h, angle, tier);
+        const radialFactor = 0.74 + Math.pow(rand(), 0.78) * 0.29;
         const r = maxR * radialFactor;
+        const fluffY = (rand() - 0.5) * 0.13 * (1 - h * 0.45);
+        const py = Math.max(0.08, boughY(h, angle, tier, base, radialFactor) + fluffY);
 
         pos[i * 3] = Math.cos(angle) * r;
-        pos[i * 3 + 1] = h * TREE.H + 0.12;
+        pos[i * 3 + 1] = py;
         pos[i * 3 + 2] = Math.sin(angle) * r;
 
-        heights[i] = h;
-        // Power-law crisp fine pinpoints (1.5 - 4.0px)
-        sizes[i] = 1.5 + Math.pow(rand(), 2.3) * 2.5;
+        heights[i] = clamp01((py - 0.12) / TREE.H);
+        sizes[i] = 1.25 + Math.pow(rand(), 2.45) * 2.25;
         phases[i] = rand() * TAU;
 
-        if (!isOuter) {
-          cTmp.lerpColors(cSapphire, cGlacial, (radialFactor - 0.35) / 0.47);
-          alphas[i] = 0.18 + rand() * 0.14;
-        } else if (base < 0.28) {
-          cTmp.lerpColors(cFrostWhite, cIceBlue, rand());
-          alphas[i] = 0.30 + rand() * 0.22;
+        const frostExposure = clamp01((1 - base) * 0.72 + lobe * 0.36 + (radialFactor - 0.74) * 0.8);
+        if (base < 0.34 && radialFactor > 0.86) {
+          cTmp.lerpColors(cPureFrost, cSilverIce, rand() * 0.65);
+          alphas[i] = 0.34 + rand() * 0.26;
+        } else if (base < 0.70) {
+          cTmp.lerpColors(cSilverIce, cGlacial, clamp01(1 - frostExposure + rand() * 0.25));
+          alphas[i] = (0.24 + rand() * 0.20) * (0.68 + 0.32 * lobe);
         } else {
-          cTmp.lerpColors(cGlacial, cFrostWhite, rand() * 0.65);
-          alphas[i] = 0.22 + rand() * 0.22;
+          cTmp.lerpColors(cWinterBlue, cDeepIce, rand() * 0.8);
+          alphas[i] = 0.12 + rand() * 0.12;
         }
+
+        col[i * 3] = cTmp.r;
+        col[i * 3 + 1] = cTmp.g;
+        col[i * 3 + 2] = cTmp.b;
+      }
+
+      // Part 2: Shimmering inner crystal starfield dust giving liquid 3D depth as the tree spins
+      for (let i = outerShellCount; i < count; i++) {
+        const h = 1 - Math.sqrt(rand());
+        const tier = Math.min(TREE.TIERS - 1, Math.floor(h * TREE.TIERS));
+        const base = clamp01(h * TREE.TIERS - tier);
+        const angle = rand() * TAU;
+        const radialFactor = 0.18 + Math.sqrt(rand()) * 0.66;
+        const r = treeRadius(h, angle, tier) * radialFactor;
+        const py = boughY(h, angle, tier, base, radialFactor);
+
+        pos[i * 3] = Math.cos(angle) * r;
+        pos[i * 3 + 1] = py;
+        pos[i * 3 + 2] = Math.sin(angle) * r;
+
+        heights[i] = clamp01((py - 0.12) / TREE.H);
+        sizes[i] = 1.15 + Math.pow(rand(), 2.3) * 1.95;
+        phases[i] = rand() * TAU;
+
+        const coreT = clamp01((radialFactor - 0.18) / 0.66);
+        cTmp.lerpColors(cDeepIce, cSilverIce, coreT * 0.78 + rand() * 0.22);
+        alphas[i] = (0.14 + rand() * 0.18) * (0.65 + 0.35 * (1 - base));
 
         col[i * 3] = cTmp.r;
         col[i * 3 + 1] = cTmp.g;
@@ -1103,9 +1103,9 @@
     }
     treeGroup.add(buildLayerA_BoughDust());
 
-    // --- LAYER B: Frosted Tier-Skirt Rim Highlights (5,000 fine bright ice-lace sparks) ---
+    // --- LAYER B: Organic Feathery Bough-Tip Frost Clusters (10,000 crisp crystal tips, no hard rings) ---
     function buildLayerB_SkirtHighlights() {
-      const count = 5000;
+      const count = 10000;
       const rand = mulberry32(3141);
       const pos = new Float32Array(count * 3);
       const col = new Float32Array(count * 3);
@@ -1116,25 +1116,32 @@
       const c = new THREE.Color();
 
       for (let i = 0; i < count; i++) {
-        // Weight tiers by radius so every pine skirt edge is equally crisp
-        const tier = Math.floor(Math.pow(rand(), 0.78) * TREE.TIERS);
-        const base = 0.01 + Math.pow(rand(), 1.8) * 0.15; // 0.01..0.16 drooping rim
+        const tier = Math.floor(Math.pow(rand(), 0.74) * TREE.TIERS);
+        // Rejection-bias toward protruding pine-bough crests so highlights form fluffy snowy boughs, not rings
+        let angle = rand() * TAU;
+        let lobe = boughLobe(angle, tier);
+        for (let k = 0; k < 2 && rand() > Math.pow(lobe, 1.35) + 0.16; k++) {
+          angle = rand() * TAU;
+          lobe = boughLobe(angle, tier);
+        }
+
+        const base = Math.pow(rand(), 1.65) * 0.22;
         const h = clamp01((tier + base) / TREE.TIERS);
-        const angle = rand() * TAU;
-        const maxR = treeRadius(h, angle, tier);
-        const radialFactor = 0.94 + rand() * 0.09;
-        const r = maxR * radialFactor;
+        const radialFactor = 0.88 + Math.pow(rand(), 0.8) * 0.16;
+        const r = treeRadius(h, angle, tier) * radialFactor;
+        const fluffY = (rand() - 0.45) * 0.16 * (1 - h * 0.45);
+        const py = Math.max(0.08, boughY(h, angle, tier, base, radialFactor) + fluffY);
 
         pos[i * 3] = Math.cos(angle) * r;
-        pos[i * 3 + 1] = h * TREE.H + 0.12;
+        pos[i * 3 + 1] = py;
         pos[i * 3 + 2] = Math.sin(angle) * r;
 
-        heights[i] = h;
-        sizes[i] = 1.6 + Math.pow(rand(), 2.0) * 2.4;
-        alphas[i] = 0.28 + rand() * 0.28;
+        heights[i] = clamp01((py - 0.12) / TREE.H);
+        sizes[i] = 1.35 + Math.pow(rand(), 2.15) * 2.25;
+        alphas[i] = (0.28 + rand() * 0.28) * (0.62 + 0.38 * lobe);
         phases[i] = rand() * TAU;
 
-        c.setHex(rand() > 0.38 ? 0xf6fbff : 0xbce8ff);
+        c.setHex(rand() > 0.26 ? 0xffffff : 0xc4e8ff);
         col[i * 3] = c.r;
         col[i * 3 + 1] = c.g;
         col[i * 3 + 2] = c.b;
@@ -1151,7 +1158,7 @@
     }
     treeGroup.add(buildLayerB_SkirtHighlights());
 
-    // --- LAYER C: Luminous Fairy-Light Bokeh Ornaments (420 soft glowing pearls) ---
+    // --- LAYER C: Photographic Fairy-Light Bokeh & Festive Jewel Ornaments (620 pearls) ---
     const bokehMat = new THREE.ShaderMaterial({
       uniforms: {
         uRevealH: treeSharedUniforms.uRevealH,
@@ -1165,6 +1172,7 @@
         attribute float aHeight;
         attribute float aSize;
         attribute float aPhase;
+        attribute float aAlpha;
         attribute vec3 aColor;
         uniform float uRevealH;
         uniform float uTime;
@@ -1174,11 +1182,15 @@
 
         void main() {
           float reveal = smoothstep(aHeight - 0.035, aHeight + 0.015, uRevealH);
-          float breath = 0.62 + 0.38 * sin(uTime * 2.2 + aPhase);
-          vColor = aColor;
-          vAlpha = reveal * breath * 0.78;
+          float breath = 0.62 + 0.38 * sin(uTime * 2.5 + aPhase);
 
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vec4 mvAxis = modelViewMatrix * vec4(0.0, position.y, 0.0, 1.0);
+          float depthShade = mix(0.42, 1.08, smoothstep(-2.5, 1.8, mv.z - mvAxis.z));
+
+          vColor = aColor;
+          vAlpha = reveal * breath * aAlpha * depthShade;
+
           float distScale = 16.0 / max(1.5, -mv.z);
           gl_PointSize = clamp(aSize * uPixelRatio * distScale, 0.0, 34.0 * uPixelRatio) * step(0.01, vAlpha);
           gl_Position = projectionMatrix * mv;
@@ -1190,51 +1202,78 @@
         void main() {
           float d = length(gl_PointCoord - 0.5);
           if (d > 0.5) discard;
-          // Soft luminous pearl bokeh with bright center + smooth halo
-          float core = smoothstep(0.24, 0.0, d);
-          float halo = pow(max(0.0, 1.0 - d * 2.0), 1.8) * 0.65;
-          vec3 finalCol = mix(vColor, vec3(1.0), core * 0.55);
-          gl_FragColor = vec4(finalCol, (core * 0.65 + halo) * vAlpha);
+          // Crisp sparkling pearl center + authentic DSLR soft circular bokeh disc
+          float core = smoothstep(0.20, 0.0, d);
+          float disc = smoothstep(0.50, 0.36, d) * 0.34;
+          float halo = pow(max(0.0, 1.0 - d * 2.0), 1.9) * 0.42;
+          vec3 finalCol = mix(vColor, vec3(1.0), core * 0.58);
+          gl_FragColor = vec4(finalCol, (core * 0.68 + disc + halo) * vAlpha);
         }
       `
     });
     pixelRatioMaterials.push(bokehMat);
 
     function buildLayerC_BokehOrnaments() {
-      const count = 420;
+      const count = 620;
+      const heroCount = 60;
       const rand = mulberry32(2025);
       const pos = new Float32Array(count * 3);
       const col = new Float32Array(count * 3);
       const heights = new Float32Array(count);
       const sizes = new Float32Array(count);
+      const alphas = new Float32Array(count);
       const phases = new Float32Array(count);
 
-      const palette = [
-        new THREE.Color(0xffffff), // pearl-white
-        new THREE.Color(0xa8e6ff), // icy-cyan
-        new THREE.Color(0xffd985), // warm champagne-gold
-        new THREE.Color(0xffb8cc), // soft rose-peach
-        new THREE.Color(0xc4c9ff)  // subtle lavender-blue
-      ];
+      const cPearl = new THREE.Color(0xffffff);
+      const cIceCyan = new THREE.Color(0xa6e5ff);
+      const cGold = new THREE.Color(0xffd978);
+      const cRose = new THREE.Color(0xff7fa8);
+      const cEmerald = new THREE.Color(0x6cf2bc);
+      const cLav = new THREE.Color(0xb8beff);
 
       for (let i = 0; i < count; i++) {
-        const h = 0.03 + (1 - Math.sqrt(rand())) * 0.92;
-        const tier = Math.min(TREE.TIERS - 1, Math.floor(h * TREE.TIERS));
+        const isHero = i < heroCount;
+        const tier = Math.min(TREE.TIERS - 1, Math.floor(Math.pow(rand(), 0.72) * TREE.TIERS));
+        const base = 0.03 + Math.pow(rand(), 1.3) * 0.64;
+        const h = clamp01((tier + base) / TREE.TIERS);
         const angle = rand() * TAU;
-        const r = treeRadius(h, angle, tier) * (0.90 + rand() * 0.14);
+        const radialFactor = isHero
+          ? (0.86 + rand() * 0.18)
+          : (rand() < 0.72 ? (0.82 + rand() * 0.20) : (0.42 + rand() * 0.40));
+        const r = treeRadius(h, angle, tier) * radialFactor;
+        const py = boughY(h, angle, tier, base, radialFactor);
 
         pos[i * 3] = Math.cos(angle) * r;
-        pos[i * 3 + 1] = h * TREE.H + 0.12;
+        pos[i * 3 + 1] = py;
         pos[i * 3 + 2] = Math.sin(angle) * r;
 
-        heights[i] = h;
-        sizes[i] = 8.0 + rand() * 11.0; // 8-19px perspective-scaled
+        heights[i] = clamp01((py - 0.12) / TREE.H);
         phases[i] = rand() * TAU;
 
-        const c = palette[Math.floor(rand() * palette.length)];
-        col[i * 3] = c.r;
-        col[i * 3 + 1] = c.g;
-        col[i * 3 + 2] = c.b;
+        if (isHero) {
+          // Dreamy larger soft-focus bokeh orbs scattered tastefully across the frosted boughs
+          sizes[i] = 13.5 + rand() * 8.5;
+          alphas[i] = 0.36 + rand() * 0.16;
+          const hp = rand();
+          const c = hp < 0.55 ? cPearl : hp < 0.80 ? cIceCyan : cGold;
+          col[i * 3] = c.r;
+          col[i * 3 + 1] = c.g;
+          col[i * 3 + 2] = c.b;
+        } else {
+          sizes[i] = 5.2 + Math.pow(rand(), 1.65) * 7.8;
+          alphas[i] = 0.55 + rand() * 0.25;
+          const pick = rand();
+          let c = cPearl;
+          if (pick < 0.34) c = cPearl;
+          else if (pick < 0.54) c = cIceCyan;
+          else if (pick < 0.72) c = cGold;
+          else if (pick < 0.86) c = cRose;
+          else if (pick < 0.94) c = cEmerald;
+          else c = cLav;
+          col[i * 3] = c.r;
+          col[i * 3 + 1] = c.g;
+          col[i * 3 + 2] = c.b;
+        }
       }
 
       const geo = new THREE.BufferGeometry();
@@ -1242,12 +1281,13 @@
       geo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
       geo.setAttribute('aHeight', new THREE.BufferAttribute(heights, 1));
       geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geo.setAttribute('aAlpha', new THREE.BufferAttribute(alphas, 1));
       geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
       return new THREE.Points(geo, bokehMat);
     }
     treeGroup.add(buildLayerC_BokehOrnaments());
 
-    // --- LAYER D: Twinkling 4-Point Diamond Cross-Star Glints (320 star-flare particles) ---
+    // --- LAYER D: Intermittent Dazzling Diamond Cross-Star Glints (440 sparkling facets) ---
     const crossStarMat = new THREE.ShaderMaterial({
       uniforms: {
         uRevealH: treeSharedUniforms.uRevealH,
@@ -1270,13 +1310,18 @@
 
         void main() {
           float reveal = smoothstep(aHeight - 0.03, aHeight + 0.015, uRevealH);
-          float pulse = pow(0.5 + 0.5 * sin(uTime * 3.4 + aPhase), 2.2);
-          vColor = aColor;
-          vAlpha = reveal * (0.20 + 0.80 * pulse);
+          // Sharp intermittent sparkle so subsets of facets flash like real cut crystal
+          float pulse = pow(0.5 + 0.5 * sin(uTime * 3.8 + aPhase), 4.2);
 
           vec4 mv = modelViewMatrix * vec4(position, 1.0);
+          vec4 mvAxis = modelViewMatrix * vec4(0.0, position.y, 0.0, 1.0);
+          float depthShade = mix(0.40, 1.10, smoothstep(-2.4, 1.8, mv.z - mvAxis.z));
+
+          vColor = aColor;
+          vAlpha = reveal * (0.08 + 0.92 * pulse) * depthShade;
+
           float distScale = 16.0 / max(1.5, -mv.z);
-          gl_PointSize = clamp(aSize * (0.7 + 0.45 * pulse) * uPixelRatio * distScale, 0.0, 38.0 * uPixelRatio) * step(0.02, vAlpha);
+          gl_PointSize = clamp(aSize * (0.65 + 0.55 * pulse) * uPixelRatio * distScale, 0.0, 38.0 * uPixelRatio) * step(0.03, vAlpha);
           gl_Position = projectionMatrix * mv;
         }
       `,
@@ -1290,11 +1335,14 @@
           float d = length(uv);
           if (d > 0.5) discard;
 
-          // Crisp narrow 4-point lens-flare cross + tiny glowing core
-          float rayH = exp(-ay * 34.0) * smoothstep(0.5, 0.0, ax);
-          float rayV = exp(-ax * 34.0) * smoothstep(0.5, 0.0, ay);
-          float core = exp(-d * 13.0);
-          float intensity = clamp(rayH + rayV + core * 1.15, 0.0, 1.35);
+          // Razor-sharp 4-point diamond flare + delicate diagonal micro-glint + tiny bright core
+          float rayH = exp(-ay * 40.0) * smoothstep(0.5, 0.0, ax);
+          float rayV = exp(-ax * 40.0) * smoothstep(0.5, 0.0, ay);
+          vec2 diag = vec2(uv.x + uv.y, uv.x - uv.y) * 0.7071;
+          float dRay = (exp(-abs(diag.y) * 50.0) * smoothstep(0.28, 0.0, abs(diag.x))
+                      + exp(-abs(diag.x) * 50.0) * smoothstep(0.28, 0.0, abs(diag.y))) * 0.36;
+          float core = exp(-d * 14.0);
+          float intensity = clamp(rayH + rayV + dRay + core * 1.15, 0.0, 1.25);
 
           gl_FragColor = vec4(vColor * intensity, intensity * vAlpha);
         }
@@ -1303,30 +1351,53 @@
     pixelRatioMaterials.push(crossStarMat);
 
     function buildLayerD_CrossStars() {
-      const count = 320;
+      const count = 440;
+      const boughStarCount = 360;
       const rand = mulberry32(8888);
       const pos = new Float32Array(count * 3);
       const col = new Float32Array(count * 3);
       const heights = new Float32Array(count);
       const sizes = new Float32Array(count);
       const phases = new Float32Array(count);
+      const v = new THREE.Vector3();
       const c = new THREE.Color();
 
-      for (let i = 0; i < count; i++) {
-        const h = 0.02 + (1 - Math.sqrt(rand())) * 0.95;
-        const tier = Math.min(TREE.TIERS - 1, Math.floor(h * TREE.TIERS));
+      for (let i = 0; i < boughStarCount; i++) {
+        const tier = Math.min(TREE.TIERS - 1, Math.floor(Math.pow(rand(), 0.72) * TREE.TIERS));
+        const base = 0.01 + Math.pow(rand(), 1.55) * 0.58;
+        const h = clamp01((tier + base) / TREE.TIERS);
         const angle = rand() * TAU;
-        const r = treeRadius(h, angle, tier) * (0.93 + rand() * 0.11);
+        const radialFactor = 0.90 + rand() * 0.14;
+        const r = treeRadius(h, angle, tier) * radialFactor;
+        const py = boughY(h, angle, tier, base, radialFactor);
 
         pos[i * 3] = Math.cos(angle) * r;
-        pos[i * 3 + 1] = h * TREE.H + 0.12;
+        pos[i * 3 + 1] = py;
         pos[i * 3 + 2] = Math.sin(angle) * r;
 
-        heights[i] = h;
-        sizes[i] = 10.0 + rand() * 12.0;
+        heights[i] = clamp01((py - 0.12) / TREE.H);
+        sizes[i] = 9.5 + rand() * 13.0;
         phases[i] = rand() * TAU;
 
-        c.setHex(rand() > 0.28 ? 0xffffff : 0xcceeff);
+        c.setHex(rand() > 0.24 ? 0xffffff : 0xc4ecff);
+        col[i * 3] = c.r;
+        col[i * 3 + 1] = c.g;
+        col[i * 3 + 2] = c.b;
+      }
+
+      // Sparkling diamond glints drifting along the luminous spiral light stream
+      for (let i = boughStarCount; i < count; i++) {
+        const h = 0.04 + rand() * 0.90;
+        spiralPoint(h, v);
+        pos[i * 3] = v.x + (rand() - 0.5) * 0.14;
+        pos[i * 3 + 1] = v.y + (rand() - 0.5) * 0.14;
+        pos[i * 3 + 2] = v.z + (rand() - 0.5) * 0.14;
+
+        heights[i] = h;
+        sizes[i] = 9.5 + rand() * 11.5;
+        phases[i] = rand() * TAU;
+
+        c.setHex(rand() > 0.25 ? 0xffffff : 0xbcecff);
         col[i * 3] = c.r;
         col[i * 3 + 1] = c.g;
         col[i * 3 + 2] = c.b;
@@ -1342,94 +1413,156 @@
     }
     treeGroup.add(buildLayerD_CrossStars());
 
-    // --- LAYER E: Silky Luminous Spiral Ribbon (520 segments) + 4,500 Glitter + Comet Head + Base Ring ---
-    const spiralRibbonMat = new THREE.ShaderMaterial({
+    // --- LAYER E: Tapered 3D Tubular Light-Filament Spiral + 6,000 Glitter + Comet Head + Base Frost ---
+    const spiralTubeMat = new THREE.ShaderMaterial({
       uniforms: {
         uTime: treeSharedUniforms.uTime,
-        uRevealH: treeSharedUniforms.uRevealH
+        uRevealH: treeSharedUniforms.uRevealH,
+        uOpacityScale: { value: 1.0 }
       },
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
       vertexShader: /* glsl */ `
+        uniform float uTime;
         varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        varying float vDepthShade;
+
         void main() {
           vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          vec3 p = position;
+          // Subtle living breeze motion along the spiral light stream
+          float swayAmp = (1.0 - uv.x * 0.65) * 0.042;
+          p.y += sin(uv.x * 18.0 - uTime * 1.45) * swayAmp;
+          vec2 rad = length(p.xz) > 0.001 ? normalize(p.xz) : vec2(1.0, 0.0);
+          p.xz += rad * (cos(uv.x * 15.0 - uTime * 1.25) * swayAmp * 0.8);
+
+          vec4 mv = modelViewMatrix * vec4(p, 1.0);
+          vec4 mvAxis = modelViewMatrix * vec4(0.0, p.y, 0.0, 1.0);
+          vDepthShade = mix(0.42, 1.08, smoothstep(-2.6, 1.8, mv.z - mvAxis.z));
+          vNormal = normalize(normalMatrix * normal);
+          vViewDir = normalize(-mv.xyz);
+          gl_Position = projectionMatrix * mv;
         }
       `,
       fragmentShader: /* glsl */ `
         uniform float uTime;
         uniform float uRevealH;
+        uniform float uOpacityScale;
         varying vec2 vUv;
+        varying vec3 vNormal;
+        varying vec3 vViewDir;
+        varying float vDepthShade;
 
         void main() {
           if (vUv.x > uRevealH) discard;
-          // Pure glowing icy-white core fading smoothly to translucent cyan edges
-          float edgeDist = abs(vUv.y - 0.5) * 2.0;
-          float core = exp(-edgeDist * edgeDist * 6.5);
-          float glow = pow(max(0.0, 1.0 - edgeDist), 2.0);
 
-          // Animated flowing light pulses racing up the ribbon
-          float pulse = 0.78 + 0.22 * sin(vUv.x * 26.0 - uTime * 3.8);
+          // Cylindrical Fresnel centerline glow: looks naturally round & silky from EVERY 360° angle
+          float facing = abs(dot(normalize(vNormal), normalize(vViewDir)));
+          float filament = pow(facing, 3.6);
+          float aura = pow(facing, 1.25) * 0.34;
+
+          float pulse = 0.84 + 0.16 * sin(vUv.x * 24.0 - uTime * 3.4);
+          float tailFade = smoothstep(0.0, 0.075, vUv.x);
+          float topFade = smoothstep(1.0, 0.91, vUv.x);
           float headFade = smoothstep(uRevealH, max(0.0, uRevealH - 0.04), vUv.x);
-          float tipBright = 1.0 + 0.8 * exp(-pow((uRevealH - vUv.x) * 28.0, 2.0)) * step(uRevealH, 0.99);
+          float tipBright = 1.0 + 0.72 * exp(-pow((uRevealH - vUv.x) * 26.0, 2.0)) * step(uRevealH, 0.99);
 
-          vec3 colCyan = vec3(0.42, 0.84, 1.0);
-          vec3 colWhite = vec3(0.96, 0.99, 1.0);
-          vec3 col = mix(colCyan, colWhite, core) * pulse * tipBright;
+          vec3 colIce = vec3(0.58, 0.86, 1.0);
+          vec3 colPure = vec3(1.0, 1.0, 1.0);
+          vec3 col = mix(colIce, colPure, filament) * pulse * tipBright;
 
-          float alpha = (core * 0.82 + glow * 0.38) * headFade;
+          float alpha = (filament * 0.82 + aura) * tailFade * topFade * headFade * vDepthShade * uOpacityScale;
           gl_FragColor = vec4(col, alpha);
         }
       `
     });
 
-    function buildLayerE_SpiralRibbon() {
-      const segs = 520;
+    function buildLayerE_SpiralTube(segs, radialSegs, baseRadius, phaseOffset = 0, radiusScale = 1.0, opacityScale = 1.0, weaveAmp = 0.0) {
       const positions = [];
+      const normals = [];
       const uvs = [];
       const indices = [];
+
       const p = new THREE.Vector3();
+      const pPrev = new THREE.Vector3();
+      const pNext = new THREE.Vector3();
+      const tangent = new THREE.Vector3();
+      const norm = new THREE.Vector3();
+      const binorm = new THREE.Vector3();
       const up = new THREE.Vector3(0, 1, 0);
 
+      const sampleAt = (h, out) => {
+        const ch = clamp01(h);
+        const dynPhase = phaseOffset + (weaveAmp > 0 ? Math.sin(ch * 13.0) * weaveAmp : 0);
+        const dynRad = radiusScale + (weaveAmp > 0 ? Math.cos(ch * 11.0) * 0.032 : 0);
+        return spiralPoint(ch, out, dynPhase, dynRad);
+      };
+
+      const eps = 1 / (segs * 2);
       for (let i = 0; i <= segs; i++) {
         const h = i / segs;
-        spiralPoint(h, p);
-        // Taper ribbon width smoothly from base to top
-        const halfWidth = 0.13 * (1 - h * 0.76) + 0.018;
+        sampleAt(h, p);
+        sampleAt(h - eps, pPrev);
+        sampleAt(h + eps, pNext);
+        tangent.subVectors(pNext, pPrev).normalize();
 
-        // Orient ribbon gracefully along vertical/outward normal so it reads cleanly from all angles
-        const radial = new THREE.Vector3(p.x, 0, p.z).normalize();
-        const binorm = up.clone().multiplyScalar(0.86).addScaledVector(radial, 0.51).normalize();
+        norm.crossVectors(up, tangent);
+        if (norm.lengthSq() < 1e-6) norm.set(1, 0, 0);
+        else norm.normalize();
+        binorm.crossVectors(tangent, norm).normalize();
 
-        positions.push(
-          p.x - binorm.x * halfWidth, p.y - binorm.y * halfWidth, p.z - binorm.z * halfWidth,
-          p.x + binorm.x * halfWidth, p.y + binorm.y * halfWidth, p.z + binorm.z * halfWidth
-        );
-        uvs.push(h, 0, h, 1);
+        const endTaper = smoothstep(0.0, 0.07, h) * smoothstep(1.0, 0.91, h);
+        const tubeR = (baseRadius * (1 - h * 0.72) + 0.008) * (0.35 + 0.65 * endTaper);
+
+        for (let j = 0; j <= radialSegs; j++) {
+          const v = j / radialSegs;
+          const theta = v * TAU;
+          const ct = Math.cos(theta);
+          const st = Math.sin(theta);
+          const nx = norm.x * ct + binorm.x * st;
+          const ny = norm.y * ct + binorm.y * st;
+          const nz = norm.z * ct + binorm.z * st;
+
+          positions.push(p.x + nx * tubeR, p.y + ny * tubeR, p.z + nz * tubeR);
+          normals.push(nx, ny, nz);
+          uvs.push(h, v);
+        }
       }
 
+      const ringStride = radialSegs + 1;
       for (let i = 0; i < segs; i++) {
-        const a = i * 2;
-        const b = a + 1;
-        const c = a + 2;
-        const d = a + 3;
-        indices.push(a, b, c, b, d, c);
+        for (let j = 0; j < radialSegs; j++) {
+          const a = i * ringStride + j;
+          const b = (i + 1) * ringStride + j;
+          const c = (i + 1) * ringStride + (j + 1);
+          const d = i * ringStride + (j + 1);
+          indices.push(a, b, d, b, c, d);
+        }
       }
 
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
       geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
       geo.setIndex(indices);
-      return new THREE.Mesh(geo, spiralRibbonMat);
-    }
-    treeGroup.add(buildLayerE_SpiralRibbon());
 
-    // 4,500 fine trailing glitter particles hugging spiralPoint(h)
+      const mat = opacityScale === 1.0 ? spiralTubeMat : spiralTubeMat.clone();
+      if (opacityScale !== 1.0) {
+        mat.uniforms.uTime = treeSharedUniforms.uTime;
+        mat.uniforms.uRevealH = treeSharedUniforms.uRevealH;
+        mat.uniforms.uOpacityScale = { value: opacityScale };
+      }
+      return new THREE.Mesh(geo, mat);
+    }
+    treeGroup.add(buildLayerE_SpiralTube(520, 8, 0.056, 0.0, 1.0, 1.0, 0.0));
+    treeGroup.add(buildLayerE_SpiralTube(380, 6, 0.024, 0.16, 0.985, 0.42, 0.14));
+
+    // 6,000 crisp twinkling diamond stardust particles swirling around the spiral light stream
     function buildLayerE_SpiralGlitter() {
-      const count = 4500;
+      const count = 6000;
       const rand = mulberry32(777);
       const pos = new Float32Array(count * 3);
       const col = new Float32Array(count * 3);
@@ -1443,18 +1576,19 @@
       for (let i = 0; i < count; i++) {
         const h = rand();
         spiralPoint(h, v);
-        const spread = 0.04 + Math.pow(rand(), 1.8) * 0.28 * (1 - h * 0.45);
+        const spread = 0.02 + Math.pow(rand(), 1.95) * 0.30 * (1 - h * 0.42);
         const ang = rand() * TAU;
         pos[i * 3] = v.x + Math.cos(ang) * spread;
-        pos[i * 3 + 1] = v.y + (rand() - 0.5) * spread * 0.9;
+        pos[i * 3 + 1] = v.y + (rand() - 0.5) * spread * 0.85;
         pos[i * 3 + 2] = v.z + Math.sin(ang) * spread;
 
         heights[i] = h;
-        sizes[i] = 1.4 + Math.pow(rand(), 2.0) * 2.6;
-        alphas[i] = 0.24 + rand() * 0.42;
+        sizes[i] = 1.2 + Math.pow(rand(), 2.15) * 2.2;
+        const endFade = smoothstep(0.0, 0.05, h) * smoothstep(1.0, 0.93, h);
+        alphas[i] = (0.22 + rand() * 0.32) * (0.30 + 0.70 * endFade);
         phases[i] = rand() * TAU;
 
-        c.setHex(rand() > 0.35 ? 0xf2faff : 0x9ce2ff);
+        c.setHex(rand() > 0.28 ? 0xffffff : 0xa8e8ff);
         col[i * 3] = c.r;
         col[i * 3 + 1] = c.g;
         col[i * 3 + 2] = c.b;
@@ -1471,9 +1605,9 @@
     }
     treeGroup.add(buildLayerE_SpiralGlitter());
 
-    // Subtle icy frost glow ring circling the base of the tree
+    // Delicate silver-icy ground frost shimmer right beneath the bottom boughs
     function buildLayerE_BaseFrostRing() {
-      const count = 650;
+      const count = 1100;
       const rand = mulberry32(555);
       const pos = new Float32Array(count * 3);
       const col = new Float32Array(count * 3);
@@ -1484,18 +1618,23 @@
       const c = new THREE.Color();
 
       for (let i = 0; i < count; i++) {
-        const ang = (i / count) * TAU + (rand() - 0.5) * 0.04;
-        const r = TREE.R * 1.07 + (rand() - 0.5) * 0.36;
+        const isRing = i < 700;
+        const ang = isRing
+          ? ((i / 700) * TAU + (rand() - 0.5) * 0.06)
+          : (rand() * TAU);
+        const r = isRing
+          ? (TREE.R * 1.18 + (rand() - 0.5) * 0.65)
+          : (Math.sqrt(rand()) * TREE.R * 1.28);
         pos[i * 3] = Math.cos(ang) * r;
         pos[i * 3 + 1] = 0.06 + (rand() - 0.5) * 0.05;
         pos[i * 3 + 2] = Math.sin(ang) * r;
 
         heights[i] = 0.01;
-        sizes[i] = 1.6 + rand() * 1.8;
-        alphas[i] = 0.28 + rand() * 0.36;
+        sizes[i] = isRing ? (1.35 + rand() * 1.75) : (1.15 + rand() * 1.5);
+        alphas[i] = isRing ? (0.20 + rand() * 0.24) : (0.12 + rand() * 0.16);
         phases[i] = rand() * TAU;
 
-        c.setHex(rand() > 0.4 ? 0xdff2ff : 0x8bc8ff);
+        c.setHex(rand() > 0.36 ? 0xf2faff : 0x9ad4ff);
         col[i * 3] = c.r;
         col[i * 3 + 1] = c.g;
         col[i * 3 + 2] = c.b;
@@ -1515,7 +1654,7 @@
     // Radiant comet-head flare riding at h = revealH during growth
     const growthCometMat = new THREE.SpriteMaterial({
       map: glowDotTex,
-      color: 0xe8f7ff,
+      color: 0xffffff,
       transparent: true,
       opacity: 0,
       blending: THREE.AdditiveBlending,
@@ -1524,7 +1663,7 @@
     const growthComet = new THREE.Sprite(growthCometMat);
     treeGroup.add(growthComet);
 
-    // --- LAYER F: Radiant Starburst Tree Topper (Custom GLSL Billboard Shader) ---
+    // --- LAYER F: Radiant 8-Ray Crystalline Starburst Tree Topper ---
     const topperMat = new THREE.ShaderMaterial({
       uniforms: {
         uTime: treeSharedUniforms.uTime,
@@ -1537,7 +1676,6 @@
         varying vec2 vUv;
         void main() {
           vUv = uv;
-          // True screen-aligned billboard in view space
           vec4 mvCenter = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
           mvCenter.xy += position.xy;
           gl_Position = projectionMatrix * mvCenter;
@@ -1555,32 +1693,32 @@
 
           float ang = atan(p.y, p.x);
 
-          // Intense pure-white crystalline core + soft icy-blue halo
-          float core = exp(-r * 7.8);
-          float halo = exp(-r * 2.8) * 0.42;
+          // Blazing pure-white diamond center + crisp slender icy halo
+          float core = exp(-r * 8.2);
+          float halo = exp(-r * 3.2) * 0.28;
 
-          // Sharp 4-point primary elongated light rays
-          float rayH = exp(-abs(p.y) * 26.0) * smoothstep(0.98, 0.0, abs(p.x));
-          float rayV = exp(-abs(p.x) * 26.0) * smoothstep(0.98, 0.0, abs(p.y));
+          // Razor-sharp 4-point primary elongated diamond light rays
+          float rayH = exp(-abs(p.y) * 28.0) * smoothstep(1.0, 0.0, abs(p.x));
+          float rayV = exp(-abs(p.x) * 28.0) * smoothstep(1.0, 0.0, abs(p.y));
 
-          // Secondary diagonal 4-point crystalline rays
+          // Secondary 45-degree crystalline diagonal rays
           vec2 d1 = vec2(p.x + p.y, p.x - p.y) * 0.7071;
-          float diag1 = exp(-abs(d1.y) * 32.0) * smoothstep(0.68, 0.0, abs(d1.x)) * 0.65;
-          float diag2 = exp(-abs(d1.x) * 32.0) * smoothstep(0.68, 0.0, abs(d1.y)) * 0.65;
+          float diag1 = exp(-abs(d1.y) * 34.0) * smoothstep(0.70, 0.0, abs(d1.x)) * 0.68;
+          float diag2 = exp(-abs(d1.x) * 34.0) * smoothstep(0.70, 0.0, abs(d1.y)) * 0.68;
 
-          // Gentle rotating micro-glint rays
-          float micro = pow(max(0.0, cos(ang * 8.0 + uTime * 0.8)), 16.0) * exp(-r * 3.8) * 0.45;
+          // Subtle rotating micro-glint corona
+          float micro = pow(max(0.0, cos(ang * 8.0 + uTime * 0.85)), 16.0) * exp(-r * 4.0) * 0.38;
 
-          float star = core * 1.45 + halo + (rayH + rayV) * 0.95 + diag1 + diag2 + micro;
-          vec3 col = mix(vec3(0.55, 0.84, 1.0), vec3(1.0, 1.0, 1.0), clamp(core * 1.3 + (rayH + rayV) * 0.4, 0.0, 1.0));
+          float star = core * 1.48 + halo + (rayH + rayV) * 1.05 + diag1 + diag2 + micro;
+          vec3 col = mix(vec3(0.58, 0.86, 1.0), vec3(1.0, 1.0, 1.0), clamp(core * 1.3 + (rayH + rayV) * 0.45, 0.0, 1.0));
 
-          float pulse = 0.90 + 0.10 * sin(uTime * 3.2);
+          float pulse = 0.92 + 0.08 * sin(uTime * 3.2);
           gl_FragColor = vec4(col * star * pulse * uIntensity, clamp(star * uIntensity, 0.0, 1.0));
         }
       `
     });
-    const topperMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 3.2), topperMat);
-    topperMesh.position.set(0, TREE.H + 0.35, 0);
+    const topperMesh = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 3.6), topperMat);
+    topperMesh.position.set(0, TREE.H + 0.40, 0);
     treeGroup.add(topperMesh);
 
     // =========================================================================
@@ -2142,70 +2280,200 @@
     scene.add(nestedHearts);
 
     // =========================================================================
-    // 12. WEB AUDIO API CRYSTALLINE MUSIC-BOX CHRISTMAS MELODY
+    // 12. MULTI-TRACK CRYSTALLINE MUSIC BOX + CUSTOM LOCAL AUDIO PLAYER
     // =========================================================================
+    function noteFreq(name) {
+      if (!name || name === '-') return 0;
+      const map = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+      const m = /^([A-G])(#|b)?(\d)$/.exec(name);
+      if (!m) return 0;
+      const semi = map[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);
+      const midi = (parseInt(m[3], 10) + 1) * 12 + semi;
+      return 440 * Math.pow(2, (midi - 69) / 12);
+    }
+
+    const MUSIC_TRACKS = {
+      jingle: {
+        beatMs: 410,
+        seq: [
+          ['E5', 1, 'C3'], ['E5', 1], ['E5', 2],
+          ['E5', 1, 'C3'], ['E5', 1], ['E5', 2],
+          ['E5', 1, 'C3'], ['G5', 1], ['C5', 1.5], ['D5', 0.5],
+          ['E5', 4, 'C3'],
+          ['F5', 1, 'F3'], ['F5', 1], ['F5', 1.5], ['F5', 0.5],
+          ['F5', 1, 'C3'], ['E5', 1], ['E5', 1], ['E5', 0.5], ['E5', 0.5],
+          ['E5', 1, 'D3'], ['D5', 1], ['D5', 1], ['E5', 1],
+          ['D5', 2, 'G3'], ['G5', 2],
+          ['E5', 1, 'C3'], ['E5', 1], ['E5', 2],
+          ['E5', 1, 'C3'], ['E5', 1], ['E5', 2],
+          ['E5', 1, 'C3'], ['G5', 1], ['C5', 1.5], ['D5', 0.5],
+          ['E5', 4, 'C3'],
+          ['F5', 1, 'F3'], ['F5', 1], ['F5', 1.5], ['F5', 0.5],
+          ['F5', 1, 'C3'], ['E5', 1], ['E5', 1], ['E5', 0.5], ['E5', 0.5],
+          ['G5', 1, 'G3'], ['G5', 1], ['F5', 1], ['D5', 1],
+          ['C5', 3.5, 'C3'], ['-', 0.5]
+        ]
+      },
+      wish: {
+        beatMs: 410,
+        seq: [
+          ['G4', 1],
+          ['C5', 1, 'C3'], ['C5', 0.5], ['D5', 0.5], ['C5', 0.5], ['B4', 0.5],
+          ['A4', 1, 'F3'], ['A4', 1], ['A4', 1],
+          ['D5', 1, 'G3'], ['D5', 0.5], ['E5', 0.5], ['D5', 0.5], ['C5', 0.5],
+          ['B4', 1, 'E3'], ['G4', 1], ['G4', 1],
+          ['E5', 1, 'A3'], ['E5', 0.5], ['F5', 0.5], ['E5', 0.5], ['D5', 0.5],
+          ['C5', 1, 'F3'], ['A4', 1], ['G4', 0.5], ['G4', 0.5],
+          ['A4', 1, 'D3'], ['D5', 1, 'G3'], ['B4', 1],
+          ['C5', 2.5, 'C3'], ['-', 0.5]
+        ]
+      },
+      silent: {
+        beatMs: 450,
+        seq: [
+          ['G4', 1.5, 'C3'], ['A4', 0.5], ['G4', 1], ['E4', 3, 'C3'],
+          ['G4', 1.5, 'C3'], ['A4', 0.5], ['G4', 1], ['E4', 3, 'C3'],
+          ['D5', 2, 'G3'], ['D5', 1], ['B4', 3, 'G3'],
+          ['C5', 2, 'C3'], ['C5', 1], ['G4', 3, 'C3'],
+          ['A4', 2, 'F3'], ['A4', 1], ['C5', 1.5, 'F3'], ['B4', 0.5], ['A4', 1],
+          ['G4', 1.5, 'C3'], ['A4', 0.5], ['G4', 1], ['E4', 3, 'C3'],
+          ['A4', 2, 'F3'], ['A4', 1], ['C5', 1.5, 'F3'], ['B4', 0.5], ['A4', 1],
+          ['G4', 1.5, 'C3'], ['A4', 0.5], ['G4', 1], ['E4', 3, 'C3'],
+          ['D5', 2, 'G3'], ['D5', 1], ['F5', 1.5, 'G3'], ['D5', 0.5], ['B4', 1],
+          ['C5', 3, 'C3'], ['E5', 3, 'C3'],
+          ['C5', 1.5, 'C3'], ['G4', 0.5], ['E4', 1], ['G4', 1.5, 'G3'], ['F4', 0.5], ['D4', 1],
+          ['C4', 4.5, 'C3'], ['-', 1.5]
+        ]
+      },
+      lawrence: {
+        beatMs: 310,
+        seq: [
+          ['D5', 1, 'F3'], ['A4', 1], ['D5', 1], ['E5', 1],
+          ['A4', 1, 'G3'], ['D5', 1], ['E5', 1], ['G5', 1],
+          ['D5', 1, 'A3'], ['A4', 1], ['D5', 1], ['E5', 1],
+          ['C5', 1, 'E3'], ['G4', 1], ['A4', 2],
+          ['D5', 1, 'F3'], ['A4', 1], ['D5', 1], ['E5', 1],
+          ['A4', 1, 'G3'], ['D5', 1], ['E5', 1], ['G5', 1],
+          ['A5', 1.5, 'A3'], ['G5', 0.5], ['E5', 1], ['D5', 1],
+          ['E5', 3, 'E3'], ['-', 1]
+        ]
+      }
+    };
+
     class MusicBoxAudio {
       constructor() {
         this.ctx = null;
         this.playing = false;
         this.timer = null;
         this.step = 0;
-        // "We Wish You a Merry Christmas"
-        this.notes = [
-          392.00, 523.25, 523.25, 587.33, 523.25, 493.88, 440.00, 440.00,
-          440.00, 587.33, 587.33, 659.25, 587.33, 523.25, 493.88, 392.00,
-          392.00, 659.25, 659.25, 698.46, 659.25, 587.33, 523.25, 440.00,
-          392.00, 392.00, 440.00, 587.33, 493.88, 523.25, 0, 0
-        ];
+        this.trackId = 'jingle';
+        this.customAudio = null;
+        this.customUrl = null;
       }
 
-      playNote(freq) {
-        if (!this.ctx || freq <= 0) return;
-        const now = this.ctx.currentTime;
-        const osc = this.ctx.createOscillator();
-        const over = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        const overGain = this.ctx.createGain();
-
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now);
-        over.type = 'triangle';
-        over.frequency.setValueAtTime(freq * 2, now);
-        overGain.gain.value = 0.14;
-
-        gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.exponentialRampToValueAtTime(0.065, now + 0.02);
-        gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.45);
-
-        osc.connect(gain);
-        over.connect(overGain);
-        overGain.connect(gain);
-        gain.connect(this.ctx.destination);
-
-        osc.start(now);
-        over.start(now);
-        osc.stop(now + 1.5);
-        over.stop(now + 1.5);
-      }
-
-      toggle() {
+      ensureCtx() {
         if (!this.ctx) {
           const AudioCtx = window.AudioContext || window.webkitAudioContext;
           this.ctx = new AudioCtx();
         }
         if (this.ctx.state === 'suspended') this.ctx.resume();
+      }
+
+      playTone(freq, vol = 0.06, dur = 1.45, harmonic = true) {
+        if (!this.ctx || freq <= 0) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(vol, now + 0.018);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.05);
+
+        if (harmonic) {
+          const over = this.ctx.createOscillator();
+          const overGain = this.ctx.createGain();
+          over.type = 'triangle';
+          over.frequency.setValueAtTime(freq * 2, now);
+          overGain.gain.value = 0.13;
+          over.connect(overGain);
+          overGain.connect(gain);
+          over.start(now);
+          over.stop(now + dur + 0.05);
+        }
+      }
+
+      scheduleNext() {
+        if (!this.playing || this.trackId === 'custom') return;
+        const track = MUSIC_TRACKS[this.trackId] || MUSIC_TRACKS.jingle;
+        const item = track.seq[this.step % track.seq.length];
+        const [melody, beats, bass] = item;
+
+        if (melody && melody !== '-') {
+          this.playTone(noteFreq(melody), 0.062, Math.max(0.8, beats * track.beatMs / 1000 * 1.9), true);
+        }
+        if (bass) {
+          this.playTone(noteFreq(bass), 0.032, 2.2, false);
+        }
+        this.step++;
+        this.timer = setTimeout(() => this.scheduleNext(), Math.max(80, beats * track.beatMs));
+      }
+
+      stopAll() {
+        if (this.timer) {
+          clearTimeout(this.timer);
+          this.timer = null;
+        }
+        if (this.customAudio) {
+          this.customAudio.pause();
+        }
+      }
+
+      setTrack(trackId, autoPlay = false) {
+        const wasPlaying = this.playing;
+        this.stopAll();
+        this.trackId = trackId;
+        this.step = 0;
+        if (autoPlay || wasPlaying) {
+          this.playing = true;
+          this.startCurrent();
+        }
+        return this.playing;
+      }
+
+      loadCustomFile(file) {
+        if (this.customUrl) URL.revokeObjectURL(this.customUrl);
+        this.customUrl = URL.createObjectURL(file);
+        if (!this.customAudio) {
+          this.customAudio = new Audio();
+          this.customAudio.loop = true;
+        }
+        this.customAudio.src = this.customUrl;
+        return this.setTrack('custom', true);
+      }
+
+      startCurrent() {
+        if (this.trackId === 'custom' && this.customAudio) {
+          this.customAudio.play().catch(() => {});
+        } else {
+          this.ensureCtx();
+          this.scheduleNext();
+        }
+      }
+
+      toggle() {
         this.playing = !this.playing;
         if (this.playing) {
-          this.playNote(this.notes[this.step % this.notes.length]);
-          this.step++;
-          this.timer = setInterval(() => {
-            if (!this.playing) return;
-            this.playNote(this.notes[this.step % this.notes.length]);
-            this.step++;
-          }, 460);
+          this.startCurrent();
         } else {
-          clearInterval(this.timer);
-          this.timer = null;
+          this.stopAll();
         }
         return this.playing;
       }
@@ -2219,7 +2487,15 @@
     const btnReplay = document.getElementById('btn-replay');
     const btnFirework = document.getElementById('btn-firework');
     const btnMusic = document.getElementById('btn-music');
+    const musicSelect = document.getElementById('music-select');
+    const btnUploadMusic = document.getElementById('btn-upload-music');
+    const musicFileInput = document.getElementById('music-file');
     const brightnessSlider = document.getElementById('brightness-slider');
+
+    function syncMusicBtn(on) {
+      btnMusic.classList.toggle('active', on);
+      btnMusic.textContent = on ? '🎵 音乐:开' : '🎵 音乐';
+    }
 
     let timelineElapsed = 0;
     let nextAmbientFirework = 18.0;
@@ -2246,16 +2522,38 @@
     });
 
     btnMusic.addEventListener('click', () => {
-      const on = musicBox.toggle();
-      btnMusic.classList.toggle('active', on);
-      btnMusic.textContent = on ? '🎵 音乐:开' : '🎵 音乐';
+      syncMusicBtn(musicBox.toggle());
+    });
+
+    musicSelect.addEventListener('change', (e) => {
+      syncMusicBtn(musicBox.setTrack(e.target.value, true));
+    });
+
+    btnUploadMusic.addEventListener('click', () => {
+      musicFileInput.click();
+    });
+
+    musicFileInput.addEventListener('change', (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      let customOpt = musicSelect.querySelector('option[value="custom"]');
+      if (!customOpt) {
+        customOpt = document.createElement('option');
+        customOpt.value = 'custom';
+        musicSelect.appendChild(customOpt);
+      }
+      const cleanName = file.name.replace(/\.[^.]+$/, '');
+      customOpt.textContent = '本地: ' + (cleanName.length > 10 ? cleanName.slice(0, 10) + '…' : cleanName);
+      musicSelect.value = 'custom';
+      syncMusicBtn(musicBox.loadCustomFile(file));
+      musicFileInput.value = '';
     });
 
     brightnessSlider.addEventListener('input', (e) => {
       renderer.toneMappingExposure = parseFloat(e.target.value);
     });
 
-    // Click anywhere on sky to launch a firework (ignoring OrbitControls drag)
+    // Click anywhere on screen to launch a firework at the exact pointer location
     const pointerDownPos = { x: 0, y: 0 };
     const raycaster = new THREE.Raycaster();
     const pointerNDC = new THREE.Vector2();
@@ -2267,12 +2565,14 @@
 
     renderer.domElement.addEventListener('pointerup', (e) => {
       if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
-      pointerNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
-      pointerNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNDC.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNDC.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNDC, camera);
       const targetPos = new THREE.Vector3();
-      raycaster.ray.at(21, targetPos);
-      targetPos.y = Math.max(4.0, targetPos.y);
+      // Place burst strictly along the pointer ray so it aligns with cursor in both upper & lower screen
+      const burstDist = Math.max(12, camera.position.distanceTo(controls.target) + 4.5);
+      raycaster.ray.at(burstDist, targetPos);
       fireworks.launch(targetPos);
     });
 
@@ -2382,9 +2682,7 @@
       composer.render();
     }
 
-    window.onload = function () {
-      animate();
-    };
+    animate();
   </script>
 </body>
 </html>
